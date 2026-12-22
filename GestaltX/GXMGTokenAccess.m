@@ -434,6 +434,9 @@ static void *GXMGQueryThread(void *argument) {
             gMGRacePaths = @[];
             gMGRaceTokens = @[];
             gMGRaceCount = 0;
+            gMGRaceStart = GXMGNowUs();
+            gMGRaceEnd = gMGRaceStart;
+            gMGRaceGo = 1;
             return NULL;
         }
         gMGAPI.set_class(query, 7);
@@ -534,7 +537,11 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             unlink(symbolic.fileSystemRepresentation);
             break;
         }
-        while (!gMGRaceGo) usleep(50);
+        // Spin instead of usleep(50): sleeping adds up to 50 us of wake-up
+        // latency, which misses the whole race window when container_query is
+        // fast (cached ~230 us path). The query thread sets gMGRaceGo right
+        // before q_iter, so this spin is only a few microseconds.
+        while (!gMGRaceGo) {}
         double deadline = gMGRaceStart + delay;
         while (GXMGNowUs() < deadline) {}
         errno = 0;
