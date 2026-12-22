@@ -701,10 +701,13 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
 
 + (BOOL)isProtectedAppGroup:(NSString *)group containerPath:(nullable NSString *)containerPath {
     NSString *lowerGroup = group.lowercaseString ?: @"";
-    for (NSString *needle in @[@"livecontainer", @"sidestore", @"altstore"]) {
-        if ([lowerGroup containsString:needle]) return YES;
-    }
+    // LiveContainer's own App Group names are always sensitive. SideStore /
+    // AltStore groups are also protected standalone, but LiveContainer ships
+    // both groups by default and only one is active; inside LiveContainer a
+    // non-active store group may be empty and safe after the content checks below.
+    if ([lowerGroup containsString:@"livecontainer"]) return YES;
     BOOL inLC = [GXEntitlementsReader isRunningInLiveContainer];
+    if (!inLC && ([lowerGroup containsString:@"sidestore"] || [lowerGroup containsString:@"altstore"])) return YES;
     NSString *lcGroup = [GXEntitlementsReader liveContainerActiveAppGroup];
     if (lcGroup.length && [group isEqualToString:lcGroup]) return YES;
 
