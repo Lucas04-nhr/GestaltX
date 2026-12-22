@@ -236,7 +236,7 @@ static NSString *GXMGSwapBackupPath(NSString *containerPath) {
 /// Restore an interrupted container-root swap. The backup is moved back when
 /// the container is missing or still a symlink; if container manager recreated
 /// the directory, merge the original contents back without touching metadata.
-static BOOL GXMGRestoreSwapBackup(NSString *containerPath) {
+static BOOL GXMGRestoreSwapBackupInternal(NSString *containerPath, BOOL logRestore) {
     if (!containerPath.length) return YES;
     NSString *backup = GXMGSwapBackupPath(containerPath);
     struct stat backupSt, containerSt;
@@ -255,12 +255,12 @@ static BOOL GXMGRestoreSwapBackup(NSString *containerPath) {
     }
     if (!exists) {
         if (rename(backup.fileSystemRepresentation, containerPath.fileSystemRepresentation) == 0) {
-            GXMLog(@"swap recovery restored %@", containerPath);
+            if (logRestore) GXMLog(@"swap recovery restored %@", containerPath);
             return YES;
         }
         NSError *moveError = nil;
         if ([[NSFileManager defaultManager] moveItemAtPath:backup toPath:containerPath error:&moveError]) {
-            GXMLog(@"swap recovery moved backup to %@", containerPath);
+            if (logRestore) GXMLog(@"swap recovery moved backup to %@", containerPath);
             return YES;
         }
         GXMLog(@"swap recovery restore failed %@ -> %@: %@", backup, containerPath,
@@ -277,8 +277,16 @@ static BOOL GXMGRestoreSwapBackup(NSString *containerPath) {
         return NO;
     }
     [[NSFileManager defaultManager] removeItemAtPath:backup error:nil];
-    GXMLog(@"swap recovery merged backup into %@", containerPath);
+    if (logRestore) GXMLog(@"swap recovery merged backup into %@", containerPath);
     return YES;
+}
+
+static BOOL GXMGRestoreSwapBackup(NSString *containerPath) {
+    return GXMGRestoreSwapBackupInternal(containerPath, YES);
+}
+
+static BOOL GXMGRestoreSwapBackupQuiet(NSString *containerPath) {
+    return GXMGRestoreSwapBackupInternal(containerPath, NO);
 }
 
 /// Scan the App Group parent for leftovers from an interrupted race (process
@@ -474,10 +482,15 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
     GXMLog(@"race group=%@ P=%@", group, containerPath);
     const uint64_t flags = 0xA300000000ULL; // includePath|includeInfo|includeCreator|type3
     NSString *backup = GXMGSwapBackupPath(containerPath);
-    // A verify miss and a normal result alternate when the container cache entry
-    // is recreated between attempts. Sweep in 2 us steps so the attempts that
-    // land after verify still cover 0..240 us at 4 us spacing.
-    for (int attempt = 0; attempt < 120; attempt++) {
+    // On iOS 27.3.1 the working swap window can sit at the very start of the
+    // query, so a single monotonic 0..240 us sweep only gives one chance near
+    // delay 0. Retry early delays many times first, then do two full sweeps for
+    // devices where the window is wider/later.
+    const int fastAttempts = 160;
+    const int sweepAttempts = 120;
+    const int sweepCycles = 2;
+    const int totalAttempts = fastAttempts + sweepAttempts * sweepCycles;
+    for (int attempt = 0; attempt < totalAttempts; attempt++) {
         struct stat current;
         if (lstat(containerPath.fileSystemRepresentation, &current) != 0 || !S_ISDIR(current.st_mode)) {
             GXMLog(@"race attempt%d aborted: container is not a real directory: %@", attempt, containerPath);
@@ -488,7 +501,15 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             return GXMGTokenErrorRaceFailed;
         }
         GXMGEnsureRealCaches(containerPath);
-        int delay = attempt * 2 + (int)arc4random_uniform(2);
+        int delay;
+        if (attempt < fastAttempts) {
+            delay = (int)arc4random_uniform(32);
+        } else {
+            int sweepAttempt = (attempt - fastAttempts) % sweepAttempts;
+            delay = sweepAttempt * 2 + (int)arc4random_uniform(2);
+        }
+        BOOL verbose = attempt < 3 || (attempt % 40) == 0 ||
+                       (attempt >= fastAttempts && ((attempt - fastAttempts) % sweepAttempts) < 3);
         NSString *symbolic = [GXMGAppGroupParent stringByAppendingPathComponent:
                               [NSString stringWithFormat:@".gx_sw_%d_%d", getpid(), attempt]];
         struct stat linkTmp;
@@ -548,7 +569,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             if (lstat(symbolic.fileSystemRepresentation, &symbolSt) == 0 && S_ISLNK(symbolSt.st_mode)) {
                 unlink(symbolic.fileSystemRepresentation);
             }
-            if (!GXMGRestoreSwapBackup(containerPath)) cleanupOK = NO;
+            if (!GXMGRestoreSwapBackupQuiet(containerPath)) cleanupOK = NO;
         } else {
             struct stat symbolSt;
             if (lstat(symbolic.fileSystemRepresentation, &symbolSt) == 0 && S_ISLNK(symbolSt.st_mode)) {
@@ -579,9 +600,11 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
                 mgToken = token;
             }
         }
-        GXMLog(@"race attempt%d D=%d dur=%.0fus cnt=%d found=%d r1=%d(e%d) r2=%d(e%d)",
-               attempt, delay, duration, count, found,
-               movedContainer, containerError, installedLink, linkError);
+        if (verbose || mgToken.length) {
+            GXMLog(@"race attempt%d D=%d dur=%.0fus cnt=%d found=%d r1=%d(e%d) r2=%d(e%d)",
+                   attempt, delay, duration, count, found,
+                   movedContainer, containerError, installedLink, linkError);
+        }
         if (mgToken.length) {
             NSString *tokenPath = GXMGTokenPath(mgToken);
             GXMLog(@"race WIN parent token path=%@ tail=%@", tokenPath,
@@ -600,7 +623,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             GXMLog(@"race consume failed handle=%lld errno=%d", (long long)handle, errno);
             return GXMGTokenErrorConsume;
         }
-        if (!found || count < 1) {
+        if ((!found || count < 1) && verbose) {
             GXMLog(@"race attempt%d verify miss; retrying without moving container away", attempt);
         }
     }
