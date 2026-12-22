@@ -62,6 +62,8 @@ Supports **iOS / iPadOS 27.x**. **iOS / iPadOS 26.x is not supported for on-devi
 
 Signing requires a certificate and provisioning profile with at least one usable App Group. Sign the app and its embedded share extension with at least one **common App Group**, and keep the extension when re-signing. Both processes detect their actual signed App Groups at runtime. Distributed IPAs carry ad-hoc signatures with these entitlements embedded so SideStore and AltStore can detect them when re-signing; they are not signed with a developer certificate.
 
+> **Do not use GestaltX inside LiveContainer.** GestaltX refuses protected LiveContainer/App Group containers to prevent certificate and App Group data loss. Inside LiveContainer, device MobileGestalt access stays blocked unless LiveContainer is signed with an extra unused App Group; older builds or using the host App Group can cause data loss. Use a standalone install for full functionality.
+
 ## Download
 
 Download the IPA from [Releases](https://github.com/Lucas04-nhr/GestaltX/releases).

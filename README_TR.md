@@ -49,6 +49,8 @@ Kurtarma şu anda iPhone 11'den iPhone 15/15 Plus'a kadar (ikinci ve üçüncü 
 
 İmzalama, en az bir kullanılabilir App Group içeren bir sertifika ve provisioning profili gerektirir. Uygulamayı ve gömülü paylaşılan uzantısını en az bir **ortak App Group** ile imzalayın ve yeniden imzalarken uzantıyı koruyun. Her iki işlem de çalışma zamanında fiilen imzalanan App Group'larını saptar. Dağıtılan IPA'lar, SideStore ve AltStore'un yeniden imzalarken bunları algılayabilmesi için bu yetenekleri gömülü olarak taşıyan geçici (ad-hoc) imzalarla imzalanır; geliştirici sertifikasıyla imzalanmazlar.
 
+> **GestaltX'i LiveContainer içinde kullanmayın.** GestaltX, sertifika ve App Group verisi kaybını önlemek için korumalı LiveContainer / App Group kapsayıcılarını reddeder. LiveContainer içinde, LiveContainer ek olarak kullanılmayan bir App Group ile imzalanmadıkça cihazdaki MobileGestalt erişimi engellenir; eski sürümler veya ana App Group'u kullanmak veri kaybına yol açabilir. Tüm işlevler için GestaltX'i tek başına yükleyin.
+
 ## İndirme
 
 IPA'yı [Releases](https://github.com/huamidev/GestaltX/releases/latest) sayfasından indirin. Bazı kullanıcılar iOS 27'de Safari ile eksik indirmeler bildiriyor. Dosya hasarlı bildirilirse veya açılamazsa yeniden indirin; birkaç deneme gerekebilir. Sorun sürerse başka bir tarayıcı deneyin. Nedeni doğrulanmadı.

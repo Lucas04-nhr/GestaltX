@@ -54,6 +54,8 @@ _之前修改过销售地区的用户，请先改回设备原本的销售地区�
 
 签名所用的证书及描述文件必须提供至少一个可用的 App Group。主应用和内置分享扩展必须签入至少一个**相同的 App Group**，重签时请保留分享扩展。两者均会在运行时读取实际签名中的 App Group。发布的 IPA 使用 ad-hoc 签名嵌入这些 entitlements，便于 SideStore、AltStore 在重签时识别，不使用开发者证书。
 
+> **不要在 LiveContainer 内使用 GestaltX。** 为防止证书与 App Group 数据丢失，GestaltX 会拒绝使用受保护的 LiveContainer / App Group 容器。在 LiveContainer 内，除非给 LiveContainer 额外签入一个未使用的 App Group，否则设备 MobileGestalt 访问会被阻止；旧版本或使用宿主 App Group 可能导致数据丢失。完整功能请独立安装 GestaltX。
+
 ## 下载
 
 请在 [Releases](https://github.com/Lucas04-nhr/GestaltX/releases) 下载 IPA。

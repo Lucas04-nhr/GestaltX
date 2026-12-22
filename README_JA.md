@@ -41,6 +41,8 @@ iPhone と iPad 向けの MobileGestalt エディターです。開発者は [hu
 
 署名には、使用可能な App Group を少なくとも 1 つ含む証明書とプロビジョニングプロファイルが必要です。アプリとそれに埋め込まれた共有拡張機能は、少なくとも 1 つの **共通の App Group** で署名し、再署名の際も拡張機能を残してください。どちらのプロセスも、実際に署名された App Group を実行時に検出します。配布されている IPA には、これらのエンタイトルメントを埋め込んだ ad-hoc 署名が施されているため、SideStore や AltStore が再署名時にそれらを検出できます。開発者証明書では署名されていません。
 
+> **LiveContainer 内で GestaltX を使用しないでください。** 証明書と App Group データの消失を防ぐため、GestaltX は保護された LiveContainer / App Group コンテナを拒否します。LiveContainer 内では、LiveContainer に未使用の App Group を追加して署名しない限り、デバイス上の MobileGestalt アクセスはブロックされます。旧バージョンやホストの App Group を使うとデータが失われる可能性があります。すべての機能を使うには単体でインストールしてください。
+
 ## ダウンロード
 
 IPA は [Releases](https://github.com/huamidev/GestaltX/releases/latest) からダウンロードしてください。
