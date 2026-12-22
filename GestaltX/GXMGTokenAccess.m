@@ -485,15 +485,8 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
     GXMLog(@"race group=%@ P=%@", group, containerPath);
     const uint64_t flags = 0xA300000000ULL; // includePath|includeInfo|includeCreator|type3
     NSString *backup = GXMGSwapBackupPath(containerPath);
-    // On iOS 27.3.1 the working swap window can sit at the very start of the
-    // query, so a single monotonic 0..240 us sweep only gives one chance near
-    // delay 0. Retry early delays many times first, then do two full sweeps for
-    // devices where the window is wider/later.
-    const int fastAttempts = 160;
-    const int sweepAttempts = 120;
-    const int sweepCycles = 2;
-    const int totalAttempts = fastAttempts + sweepAttempts * sweepCycles;
-    for (int attempt = 0; attempt < totalAttempts; attempt++) {
+    // 1.2.0-style race: sweep 0..240 us in 2 us steps with jitter.
+    for (int attempt = 0; attempt < 120; attempt++) {
         struct stat current;
         if (lstat(containerPath.fileSystemRepresentation, &current) != 0 || !S_ISDIR(current.st_mode)) {
             GXMLog(@"race attempt%d aborted: container is not a real directory: %@", attempt, containerPath);
@@ -504,15 +497,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             return GXMGTokenErrorRaceFailed;
         }
         GXMGEnsureRealCaches(containerPath);
-        int delay;
-        if (attempt < fastAttempts) {
-            delay = (int)arc4random_uniform(32);
-        } else {
-            int sweepAttempt = (attempt - fastAttempts) % sweepAttempts;
-            delay = sweepAttempt * 2 + (int)arc4random_uniform(2);
-        }
-        BOOL verbose = attempt < 3 || (attempt % 40) == 0 ||
-                       (attempt >= fastAttempts && ((attempt - fastAttempts) % sweepAttempts) < 3);
+        int delay = attempt * 2 + (int)arc4random_uniform(2);
         NSString *symbolic = [GXMGAppGroupParent stringByAppendingPathComponent:
                               [NSString stringWithFormat:@".gx_sw_%d_%d", getpid(), attempt]];
         struct stat linkTmp;
@@ -537,11 +522,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             unlink(symbolic.fileSystemRepresentation);
             break;
         }
-        // Spin instead of usleep(50): sleeping adds up to 50 us of wake-up
-        // latency, which misses the whole race window when container_query is
-        // fast (cached ~230 us path). The query thread sets gMGRaceGo right
-        // before q_iter, so this spin is only a few microseconds.
-        while (!gMGRaceGo) {}
+        while (!gMGRaceGo) usleep(50);
         double deadline = gMGRaceStart + delay;
         while (GXMGNowUs() < deadline) {}
         errno = 0;
@@ -607,11 +588,9 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
                 mgToken = token;
             }
         }
-        if (verbose || mgToken.length) {
-            GXMLog(@"race attempt%d D=%d dur=%.0fus cnt=%d found=%d r1=%d(e%d) r2=%d(e%d)",
-                   attempt, delay, duration, count, found,
-                   movedContainer, containerError, installedLink, linkError);
-        }
+        GXMLog(@"race attempt%d D=%d dur=%.0fus cnt=%d found=%d r1=%d(e%d) r2=%d(e%d)",
+               attempt, delay, duration, count, found,
+               movedContainer, containerError, installedLink, linkError);
         if (mgToken.length) {
             NSString *tokenPath = GXMGTokenPath(mgToken);
             GXMLog(@"race WIN parent token path=%@ tail=%@", tokenPath,
@@ -630,7 +609,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             GXMLog(@"race consume failed handle=%lld errno=%d", (long long)handle, errno);
             return GXMGTokenErrorConsume;
         }
-        if ((!found || count < 1) && verbose) {
+        if (!found || count < 1) {
             GXMLog(@"race attempt%d verify miss; retrying without moving container away", attempt);
         }
     }
