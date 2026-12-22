@@ -744,18 +744,42 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         if (inLC) return YES;
     }
 
-    // Inside LiveContainer, only an empty container (optionally the empty
-    // Library/Caches directory created by LiveContainer's hook) is safe to use.
+    // Inside LiveContainer, only a container with no user data is safe to use.
+    // Container manager / LiveContainer may create empty skeleton directories
+    // (Library/Preferences, Documents, tmp, etc.), which are harmless; any real
+    // file, non-empty directory, plist, or Caches/GestaltX content is allowed
+    // only in the known cache/GestaltX locations.
     if (inLC) {
         NSArray<NSString *> *rootEntries = [fm contentsOfDirectoryAtPath:canonical error:nil];
         for (NSString *name in rootEntries) {
             if ([name isEqualToString:@".com.apple.mobile_container_manager.metadata.plist"]) continue;
-            if ([name isEqualToString:@"Library"] || [name isEqualToString:@"GestaltX"]) continue;
-            return YES;
-        }
-        NSArray<NSString *> *libraryEntries = [fm contentsOfDirectoryAtPath:[canonical stringByAppendingPathComponent:@"Library"] error:nil];
-        for (NSString *name in libraryEntries) {
-            if ([name isEqualToString:@"Caches"]) continue;
+            if ([name isEqualToString:@"GestaltX"]) continue;
+            NSString *item = [canonical stringByAppendingPathComponent:name];
+            BOOL isDir = NO;
+            if (![fm fileExistsAtPath:item isDirectory:&isDir]) continue;
+            if ([name isEqualToString:@"Library"]) {
+                NSArray<NSString *> *libraryEntries = [fm contentsOfDirectoryAtPath:item error:nil];
+                for (NSString *libName in libraryEntries) {
+                    if ([libName isEqualToString:@"Caches"]) continue;
+                    NSString *libItem = [item stringByAppendingPathComponent:libName];
+                    if ([libName isEqualToString:@"Preferences"]) {
+                        NSArray<NSString *> *prefs = [fm contentsOfDirectoryAtPath:libItem error:nil];
+                        if (prefs.count == 0) continue;
+                        return YES;
+                    }
+                    BOOL libIsDir = NO;
+                    if ([fm fileExistsAtPath:libItem isDirectory:&libIsDir] && libIsDir) {
+                        NSArray<NSString *> *sub = [fm contentsOfDirectoryAtPath:libItem error:nil];
+                        if (sub.count == 0) continue;
+                    }
+                    return YES;
+                }
+                continue;
+            }
+            if (isDir) {
+                NSArray<NSString *> *contents = [fm contentsOfDirectoryAtPath:item error:nil];
+                if (contents.count == 0) continue;
+            }
             return YES;
         }
     }
