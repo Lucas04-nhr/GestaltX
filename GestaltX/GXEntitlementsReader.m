@@ -178,29 +178,19 @@ static NSArray *GXEffectiveGroups(void) {
             [candidates addObject:group];
         }
     }
-    // Keep LiveContainer's active App Group last so any unused secondary group is selected first.
-    // Never use LiveContainer's active App Group: GestaltX's MG-cache routes
-    // temporarily replace an App Group container/Caches, which would corrupt
-    // LiveContainer's certificate and container data.
-    NSString *lcPath = [self liveContainerAppGroupPath];
-    if (lcPath.length) {
-        lcPath = [lcPath stringByStandardizingPath];
-        while (lcPath.length > 1 && [lcPath hasSuffix:@"/"]) lcPath = [lcPath substringToIndex:lcPath.length - 1];
-        if ([lcPath hasPrefix:@"/var/"]) lcPath = [@"/private" stringByAppendingString:lcPath];
-    }
+    // Never use LiveContainer's active App Group for destructive App Group
+    // operations, but keep additional signed groups usable. Inside
+    // LiveContainer, containerURLForSecurityApplicationGroupIdentifier: returns
+    // a synthetic path under LiveContainer's data for non-active groups; that
+    // does not mean those groups are unusable for container_query.
     NSMutableArray<NSString *> *usable = [NSMutableArray array];
     for (NSString *candidate in candidates) {
         if (lcActiveGroup && [candidate isEqualToString:lcActiveGroup]) continue;
         NSURL *container = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:candidate];
         if (!container) continue;
-        if (lcPath.length) {
-            NSString *path = [container.path stringByStandardizingPath];
-            if ([path hasPrefix:@"/var/"]) path = [@"/private" stringByAppendingString:path];
-            if ([path isEqualToString:lcPath] || [path hasPrefix:[lcPath stringByAppendingString:@"/"]]) continue;
-        }
         [usable addObject:candidate];
     }
-    GXLog(usable.count ? @"selected accessible signed App Groups" : @"no signed App Group has an accessible container");
+    GXLog(usable.count ? [NSString stringWithFormat:@"selected %lu accessible signed App Group(s)", (unsigned long)usable.count] : @"no signed App Group has an accessible container");
     return usable;
 }
 @end
