@@ -4,11 +4,13 @@
 // Runtime entitlement-reading approach adapted from LCSign.
 // GestaltX adds strict Mach-O bounds checks and effective SecTask lookup.
 #import "GXEntitlementsReader.h"
+#import <objc/message.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach-o/fat.h>
 #include <libkern/OSByteOrder.h>
 #include <dlfcn.h>
+#include <stdlib.h>
 
 static BOOL GXRange(NSUInteger offset, NSUInteger length, NSUInteger size) {
     return offset <= size && length <= size - offset;
@@ -113,6 +115,34 @@ static NSArray *GXEffectiveGroups(void) {
     }
     return nil;
 }
++ (BOOL)isRunningInLiveContainer {
+    if (getenv("LC_HOME_PATH") != NULL) return YES;
+    if (NSClassFromString(@"LCSharedUtils") != nil) return YES;
+    SEL sel = NSSelectorFromString(@"lcAppGroupPath");
+    if ([NSUserDefaults respondsToSelector:sel]) return YES;
+    return NO;
+}
+
++ (nullable NSString *)liveContainerActiveAppGroup {
+    Class lcSharedUtils = NSClassFromString(@"LCSharedUtils");
+    SEL sel = NSSelectorFromString(@"appGroupID");
+    if (!lcSharedUtils || ![lcSharedUtils respondsToSelector:sel]) return nil;
+    id value = ((id (*)(id, SEL))objc_msgSend)((id)lcSharedUtils, sel);
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *group = (NSString *)value;
+    if (!group.length || [group isEqualToString:@"Unknown"]) return nil;
+    return group;
+}
+
++ (nullable NSString *)liveContainerAppGroupPath {
+    SEL sel = NSSelectorFromString(@"lcAppGroupPath");
+    if (![NSUserDefaults respondsToSelector:sel]) return nil;
+    id value = ((id (*)(id, SEL))objc_msgSend)((id)NSUserDefaults.class, sel);
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *path = (NSString *)value;
+    return path.length ? path : nil;
+}
+
 + (NSString *)usableAppGroup { return [self usableAppGroups].firstObject; }
 + (NSArray<NSString *> *)usableAppGroups {
     NSArray *groups = GXEffectiveGroups();
@@ -127,6 +157,7 @@ static NSArray *GXEffectiveGroups(void) {
         if ([value isKindOfClass:NSArray.class]) groups = value;
         GXLog([NSString stringWithFormat:@"dyld main-image signature contains %lu group(s)", (unsigned long)groups.count]);
     }
+    NSString *lcActiveGroup = [self liveContainerActiveAppGroup];
     NSMutableOrderedSet<NSString *> *candidates = [NSMutableOrderedSet orderedSet];
     NSBundle *bundle = NSBundle.mainBundle;
     if ([bundle.bundleURL.pathExtension isEqualToString:@"appex"]) {
@@ -135,16 +166,39 @@ static NSArray *GXEffectiveGroups(void) {
     }
     NSString *bundleGroup = [@"group." stringByAppendingString:bundle.bundleIdentifier ?: @""];
     for (NSString *preferred in @[bundleGroup, @"group.com.huami.gestultx"]) {
-        if ([groups containsObject:preferred]) [candidates addObject:preferred];
+        if ([groups containsObject:preferred] && (!lcActiveGroup || ![preferred isEqualToString:lcActiveGroup])) {
+            [candidates addObject:preferred];
+        }
     }
     for (id group in [groups sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
         return [[a description] compare:[b description]];
     }]) {
-        if ([group isKindOfClass:NSString.class] && [group hasPrefix:@"group."]) [candidates addObject:group];
+        if ([group isKindOfClass:NSString.class] && [group hasPrefix:@"group."] &&
+            (!lcActiveGroup || ![group isEqualToString:lcActiveGroup])) {
+            [candidates addObject:group];
+        }
+    }
+    // Keep LiveContainer's active App Group last so any unused secondary group is selected first.
+    // Never use LiveContainer's active App Group: GestaltX's MG-cache routes
+    // temporarily replace an App Group container/Caches, which would corrupt
+    // LiveContainer's certificate and container data.
+    NSString *lcPath = [self liveContainerAppGroupPath];
+    if (lcPath.length) {
+        lcPath = [lcPath stringByStandardizingPath];
+        while (lcPath.length > 1 && [lcPath hasSuffix:@"/"]) lcPath = [lcPath substringToIndex:lcPath.length - 1];
+        if ([lcPath hasPrefix:@"/var/"]) lcPath = [@"/private" stringByAppendingString:lcPath];
     }
     NSMutableArray<NSString *> *usable = [NSMutableArray array];
     for (NSString *candidate in candidates) {
-        if ([[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:candidate]) [usable addObject:candidate];
+        if (lcActiveGroup && [candidate isEqualToString:lcActiveGroup]) continue;
+        NSURL *container = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:candidate];
+        if (!container) continue;
+        if (lcPath.length) {
+            NSString *path = [container.path stringByStandardizingPath];
+            if ([path hasPrefix:@"/var/"]) path = [@"/private" stringByAppendingString:path];
+            if ([path isEqualToString:lcPath] || [path hasPrefix:[lcPath stringByAppendingString:@"/"]]) continue;
+        }
+        [usable addObject:candidate];
     }
     GXLog(usable.count ? @"selected accessible signed App Groups" : @"no signed App Group has an accessible container");
     return usable;

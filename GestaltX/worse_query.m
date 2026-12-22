@@ -34,6 +34,7 @@
 #include <pthread.h>
 #include "worse_query.h"
 #import "GXCacheDirectory.h"
+#import "GXMGTokenAccess.h"
 
 typedef void *(*container_query_create_fn)(void);
 typedef void (*container_query_set_class_fn)(void *, uint64_t);
@@ -89,6 +90,10 @@ static int64_t wq_perform(NSString *target, NSString *group, bool alt_flags, boo
     // An App Group identifier you control is required for this
     NSFileManager *files = [NSFileManager defaultManager];
     NSURL *groupRoot = [files containerURLForSecurityApplicationGroupIdentifier: group];
+    if (groupRoot && [GXMGTokenAccess isProtectedAppGroup:group containerPath:groupRoot.path]) {
+        wq_log(@"Refusing protected App Group %@", group);
+        return -1;
+    }
     if (!groupRoot) { wq_log(@"App Group unavailable, return=-1"); return -1; }
     wq_log(@"App Group resolved"); // App Group doesn't exist or we can't access it
     NSString *caches = [[groupRoot URLByAppendingPathComponent: @"Library/Caches"] path];

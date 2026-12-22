@@ -10,6 +10,9 @@ enum DeviceFileAccess {
         // is resolved by GXCustomizationAccess; failures are tagged in Session Log.
         let handle = GXCustomizationAccess.acquirePath(target)
         if handle >= 0 { return handle }
+        if handle == GXMGTokenError.protectedGroup.rawValue {
+            throw failure("Blocked to protect LiveContainer's certificate and App Group data. Sign LiveContainer with an extra unused App Group, or install GestaltX standalone.")
+        }
         throw failure("Device file access was denied. Check the OS version and App Group signing.")
         #endif
     }

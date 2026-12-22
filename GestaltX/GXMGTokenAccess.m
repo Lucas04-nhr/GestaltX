@@ -156,6 +156,20 @@ static NSArray<NSString *> *GXMGQuery(NSString *group, uint64_t part, uint64_t f
     return [paths copy];
 }
 
+static NSString *GXMGCanonicalPath(NSString * _Nullable path) {
+    if (![path isKindOfClass:NSString.class] || !path.length) return @"";
+    NSString *p = [path stringByStandardizingPath];
+    while (p.length > 1 && [p hasSuffix:@"/"]) p = [p substringToIndex:p.length - 1];
+    if ([p hasPrefix:@"/var/"]) p = [@"/private" stringByAppendingString:p];
+    return p;
+}
+
+static NSString * _Nullable GXMGExistingContainerPathForGroup(NSString *group) {
+    NSArray<NSString *> *paths = GXMGQuery(group, 0, 0x900000000ULL, nil); // lookup without creating
+    NSString *path = paths.count ? paths.firstObject : nil;
+    return path.length ? path : nil;
+}
+
 static NSString * _Nullable GXMGContainerPathForGroup(NSString *group) {
     NSArray<NSString *> *paths = GXMGQuery(group, 0, 0x900000001ULL, nil); // createIfNecessary
     NSString *path = paths.count ? paths.firstObject : nil;
@@ -164,6 +178,174 @@ static NSString * _Nullable GXMGContainerPathForGroup(NSString *group) {
         path = url.path;
     }
     return path.length ? path : nil;
+}
+
+static BOOL GXMGPlistContainsHostCertKeys(NSString *plistPath) {
+    if (!plistPath.length) return NO;
+    NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:plistPath];
+    if (![dict isKindOfClass:NSDictionary.class]) return NO;
+    return dict[@"LCCertificateData"] != nil ||
+           dict[@"LCCertificatePassword"] != nil ||
+           dict[@"LCCertificateUpdateDate"] != nil;
+}
+
+static BOOL GXMGMergeDirectoryContents(NSString *sourceDir, NSString *destDir) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSError *listError = nil;
+    NSArray<NSString *> *entries = [fm contentsOfDirectoryAtPath:sourceDir error:&listError];
+    if (!entries) return NO;
+    BOOL allMoved = YES;
+    for (NSString *name in entries) {
+        if ([name isEqualToString:@".com.apple.mobile_container_manager.metadata.plist"]) continue;
+        if ([name hasPrefix:@".GestaltX-Caches-"]) continue;
+        NSString *src = [sourceDir stringByAppendingPathComponent:name];
+        NSString *dst = [destDir stringByAppendingPathComponent:name];
+        struct stat srcSt, dstSt;
+        if (lstat(src.fileSystemRepresentation, &srcSt) != 0) continue;
+        if (lstat(dst.fileSystemRepresentation, &dstSt) == 0) {
+            if (S_ISDIR(srcSt.st_mode) && S_ISDIR(dstSt.st_mode)) {
+                if (!GXMGMergeDirectoryContents(src, dst)) allMoved = NO;
+                continue;
+            }
+            if (S_ISDIR(dstSt.st_mode)) {
+                if (![fm removeItemAtPath:dst error:nil]) {
+                    allMoved = NO;
+                    continue;
+                }
+            } else {
+                unlink(dst.fileSystemRepresentation);
+            }
+        }
+        if (rename(src.fileSystemRepresentation, dst.fileSystemRepresentation) != 0) {
+            NSError *moveError = nil;
+            if (![fm moveItemAtPath:src toPath:dst error:&moveError]) {
+                GXMLog(@"restore move failed %@ -> %@: %@", src, dst, moveError.localizedDescription ?: @"unknown");
+                allMoved = NO;
+            }
+        }
+    }
+    return allMoved;
+}
+
+static NSString *GXMGSwapBackupPath(NSString *containerPath) {
+    if (!containerPath.length) return @"";
+    return [GXMGAppGroupParent stringByAppendingPathComponent:
+            [NSString stringWithFormat:@".gx_swap_backup_%@", containerPath.lastPathComponent]];
+}
+
+/// Restore an interrupted container-root swap. The backup is moved back when
+/// the container is missing or still a symlink; if container manager recreated
+/// the directory, merge the original contents back without touching metadata.
+static BOOL GXMGRestoreSwapBackup(NSString *containerPath) {
+    if (!containerPath.length) return YES;
+    NSString *backup = GXMGSwapBackupPath(containerPath);
+    struct stat backupSt, containerSt;
+    if (lstat(backup.fileSystemRepresentation, &backupSt) != 0) return YES;
+    if (!S_ISDIR(backupSt.st_mode)) {
+        GXMLog(@"swap backup is not a directory: %@", backup);
+        return NO;
+    }
+    BOOL exists = lstat(containerPath.fileSystemRepresentation, &containerSt) == 0;
+    if (exists && S_ISLNK(containerSt.st_mode)) {
+        if (unlink(containerPath.fileSystemRepresentation) != 0) {
+            GXMLog(@"swap recovery unlink failed %@ errno=%d", containerPath, errno);
+            return NO;
+        }
+        exists = NO;
+    }
+    if (!exists) {
+        if (rename(backup.fileSystemRepresentation, containerPath.fileSystemRepresentation) == 0) {
+            GXMLog(@"swap recovery restored %@", containerPath);
+            return YES;
+        }
+        NSError *moveError = nil;
+        if ([[NSFileManager defaultManager] moveItemAtPath:backup toPath:containerPath error:&moveError]) {
+            GXMLog(@"swap recovery moved backup to %@", containerPath);
+            return YES;
+        }
+        GXMLog(@"swap recovery restore failed %@ -> %@: %@", backup, containerPath,
+               moveError.localizedDescription ?: @"unknown");
+        return NO;
+    }
+    if (!S_ISDIR(containerSt.st_mode)) {
+        GXMLog(@"swap recovery target is not a directory: %@", containerPath);
+        return NO;
+    }
+    BOOL merged = GXMGMergeDirectoryContents(backup, containerPath);
+    if (!merged) {
+        GXMLog(@"swap recovery merge failed %@ -> %@", backup, containerPath);
+        return NO;
+    }
+    [[NSFileManager defaultManager] removeItemAtPath:backup error:nil];
+    GXMLog(@"swap recovery merged backup into %@", containerPath);
+    return YES;
+}
+
+/// Scan the App Group parent for leftovers from an interrupted race (process
+/// killed between rename and restore). Requires parent write access.
+static void GXMGRecoverPendingSwapBackups(void) {
+    NSError *listError = nil;
+    NSArray<NSString *> *entries = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:GXMGAppGroupParent error:&listError];
+    if (!entries) {
+        GXMLog(@"swap recovery scan skipped: %@", listError.localizedDescription ?: @"unavailable");
+        return;
+    }
+    NSUInteger recovered = 0;
+    for (NSString *name in entries) {
+        @autoreleasepool {
+            NSString *full = [GXMGAppGroupParent stringByAppendingPathComponent:name];
+            if ([name hasPrefix:@".gx_swap_backup_"]) {
+                NSString *containerName = [name substringFromIndex:[@".gx_swap_backup_" length]];
+                if (!containerName.length || [containerName containsString:@"/"]) continue;
+                NSString *container = [GXMGAppGroupParent stringByAppendingPathComponent:containerName];
+                if (GXMGRestoreSwapBackup(container)) recovered++;
+            } else if ([name hasPrefix:@".gx_sw_"]) {
+                struct stat st;
+                if (lstat(full.fileSystemRepresentation, &st) == 0 && S_ISLNK(st.st_mode)) {
+                    unlink(full.fileSystemRepresentation);
+                }
+            }
+        }
+    }
+    if (recovered) GXMLog(@"swap recovery restored %lu container(s)", (unsigned long)recovered);
+}
+
+/// Recover the Caches directory if a previous legacy swap left a symlink or
+/// moved the original Caches aside. The original backup is preferred over
+/// creating a fresh empty directory.
+static void GXMGRecoverStaleCachesBackup(NSString *containerPath) {
+    if (!containerPath.length) return;
+    NSString *library = [containerPath stringByAppendingPathComponent:@"Library"];
+    NSString *caches = [library stringByAppendingPathComponent:@"Caches"];
+    struct stat cachesSt;
+    BOOL exists = lstat(caches.fileSystemRepresentation, &cachesSt) == 0;
+    if (exists && S_ISDIR(cachesSt.st_mode)) return;
+    NSError *listError = nil;
+    NSArray<NSString *> *entries = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:library error:&listError];
+    if (!entries) return;
+    NSMutableArray<NSString *> *backups = [NSMutableArray array];
+    for (NSString *name in entries) {
+        if ([name hasPrefix:@".GestaltX-Caches-"] && [name hasSuffix:@".backup"]) {
+            [backups addObject:[library stringByAppendingPathComponent:name]];
+        }
+    }
+    if (!backups.count) return;
+    [backups sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSDate *da = [[NSFileManager defaultManager] attributesOfItemAtPath:a error:nil][NSFileModificationDate];
+        NSDate *db = [[NSFileManager defaultManager] attributesOfItemAtPath:b error:nil][NSFileModificationDate];
+        return [da compare:db ?: NSDate.distantPast];
+    }];
+    NSString *chosen = backups.lastObject;
+    if (exists && S_ISLNK(cachesSt.st_mode)) {
+        unlink(caches.fileSystemRepresentation);
+    } else if (exists && S_ISDIR(cachesSt.st_mode)) {
+        NSArray *inside = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:caches error:nil];
+        if (inside.count) return;
+        rmdir(caches.fileSystemRepresentation);
+    }
+    if (rename(chosen.fileSystemRepresentation, caches.fileSystemRepresentation) == 0) {
+        GXMLog(@"recovered stale Caches backup for %@", containerPath);
+    }
 }
 
 static void GXMGEnsureRealCaches(NSString *containerPath) {
@@ -274,26 +456,45 @@ static void *GXMGQueryThread(void *argument) {
 }
 
 static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSString *, id> *diagnostics) {
+    if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:nil]) {
+        GXMLog(@"race refused protected group=%@", group);
+        return GXMGTokenErrorProtectedGroup;
+    }
     NSString *containerPath = GXMGContainerPathForGroup(group);
-    GXMLog(@"race group=%@ P=%@", group, containerPath ?: @"-");
     if (!containerPath.length) return GXMGTokenErrorRaceFailed;
+    if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:containerPath]) {
+        GXMLog(@"race refused protected container=%@ group=%@", containerPath, group);
+        return GXMGTokenErrorProtectedGroup;
+    }
+    if (!GXMGRestoreSwapBackup(containerPath)) {
+        GXMLog(@"race aborted: pending swap backup recovery failed for %@", containerPath);
+        return GXMGTokenErrorRaceFailed;
+    }
+    GXMGRecoverStaleCachesBackup(containerPath);
+    GXMLog(@"race group=%@ P=%@", group, containerPath);
     const uint64_t flags = 0xA300000000ULL; // includePath|includeInfo|includeCreator|type3
+    NSString *backup = GXMGSwapBackupPath(containerPath);
     // A verify miss and a normal result alternate when the container cache entry
     // is recreated between attempts. Sweep in 2 us steps so the attempts that
     // land after verify still cover 0..240 us at 4 us spacing.
     for (int attempt = 0; attempt < 120; attempt++) {
-        if (!containerPath.length) {
-            containerPath = GXMGContainerPathForGroup(group);
-            if (!containerPath.length) break;
+        struct stat current;
+        if (lstat(containerPath.fileSystemRepresentation, &current) != 0 || !S_ISDIR(current.st_mode)) {
+            GXMLog(@"race attempt%d aborted: container is not a real directory: %@", attempt, containerPath);
+            return GXMGTokenErrorRaceFailed;
+        }
+        if (lstat(backup.fileSystemRepresentation, &current) == 0 && !GXMGRestoreSwapBackup(containerPath)) {
+            GXMLog(@"race attempt%d aborted: stale backup recovery failed", attempt);
+            return GXMGTokenErrorRaceFailed;
         }
         GXMGEnsureRealCaches(containerPath);
         int delay = attempt * 2 + (int)arc4random_uniform(2);
         NSString *symbolic = [GXMGAppGroupParent stringByAppendingPathComponent:
                               [NSString stringWithFormat:@".gx_sw_%d_%d", getpid(), attempt]];
-        NSString *temporary = [GXMGAppGroupParent stringByAppendingPathComponent:
-                               [NSString stringWithFormat:@".gx_tp_%d_%d", getpid(), attempt]];
-        unlink(symbolic.fileSystemRepresentation);
-        rmdir(temporary.fileSystemRepresentation);
+        struct stat linkTmp;
+        if (lstat(symbolic.fileSystemRepresentation, &linkTmp) == 0 && S_ISLNK(linkTmp.st_mode)) {
+            unlink(symbolic.fileSystemRepresentation);
+        }
         if (symlink(GXMGSystemGroupContainer.fileSystemRepresentation, symbolic.fileSystemRepresentation) != 0) {
             GXMLog(@"race attempt%d symlink setup failed errno=%d", attempt, errno);
             break;
@@ -316,7 +517,7 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
         double deadline = gMGRaceStart + delay;
         while (GXMGNowUs() < deadline) {}
         errno = 0;
-        int movedContainer = rename(containerPath.fileSystemRepresentation, temporary.fileSystemRepresentation);
+        int movedContainer = rename(containerPath.fileSystemRepresentation, backup.fileSystemRepresentation);
         int containerError = errno;
         int installedLink = -1;
         int linkError = 0;
@@ -326,14 +527,43 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             linkError = errno;
         }
         pthread_join(thread, NULL);
-        if (installedLink == 0) {
-            rename(containerPath.fileSystemRepresentation, symbolic.fileSystemRepresentation);
-            rename(temporary.fileSystemRepresentation, containerPath.fileSystemRepresentation);
-        } else if (movedContainer == 0) {
-            rename(temporary.fileSystemRepresentation, containerPath.fileSystemRepresentation);
+
+        // Always restore the App Group container before doing anything else.
+        BOOL cleanupOK = YES;
+        if (movedContainer == 0) {
+            if (installedLink == 0) {
+                struct stat installedSt;
+                if (lstat(containerPath.fileSystemRepresentation, &installedSt) == 0) {
+                    if (S_ISLNK(installedSt.st_mode)) {
+                        if (unlink(containerPath.fileSystemRepresentation) != 0) cleanupOK = NO;
+                    } else {
+                        GXMLog(@"race attempt%d container was replaced by another object; refusing to delete", attempt);
+                        cleanupOK = NO;
+                    }
+                } else if (errno != ENOENT) {
+                    cleanupOK = NO;
+                }
+            }
+            struct stat symbolSt;
+            if (lstat(symbolic.fileSystemRepresentation, &symbolSt) == 0 && S_ISLNK(symbolSt.st_mode)) {
+                unlink(symbolic.fileSystemRepresentation);
+            }
+            if (!GXMGRestoreSwapBackup(containerPath)) cleanupOK = NO;
+        } else {
+            struct stat symbolSt;
+            if (lstat(symbolic.fileSystemRepresentation, &symbolSt) == 0 && S_ISLNK(symbolSt.st_mode)) {
+                unlink(symbolic.fileSystemRepresentation);
+            }
         }
-        unlink(symbolic.fileSystemRepresentation);
-        rmdir(temporary.fileSystemRepresentation);
+        if (!cleanupOK) {
+            GXMLog(@"race attempt%d cleanup failed; backup kept at %@", attempt, backup);
+            return GXMGTokenErrorRaceFailed;
+        }
+        struct stat restoredSt;
+        if (lstat(containerPath.fileSystemRepresentation, &restoredSt) != 0 || !S_ISDIR(restoredSt.st_mode)) {
+            GXMLog(@"race attempt%d container was not restored; stopping", attempt);
+            return GXMGTokenErrorRaceFailed;
+        }
 
         NSArray<NSString *> *paths = gMGRacePaths ?: @[];
         NSArray<NSString *> *tokens = gMGRaceTokens ?: @[];
@@ -341,11 +571,10 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
         double duration = gMGRaceEnd - gMGRaceStart;
         int found = 0;
         NSString *mgToken = nil;
-        NSString *prefix = [containerPath stringByAppendingString:@"/"];
         for (NSUInteger index = 0; index < paths.count; index++) {
             NSString *path = paths[index];
             NSString *token = index < tokens.count ? tokens[index] : @"";
-            if ([path isEqualToString:containerPath] || [path hasPrefix:prefix]) found = 1;
+            if ([path isEqualToString:containerPath] || [path hasPrefix:[containerPath stringByAppendingString:@"/"]]) found = 1;
             if ([token rangeOfString:@"systemgroup.com.apple.mobilegestaltcache"].location != NSNotFound) {
                 mgToken = token;
             }
@@ -372,23 +601,28 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
             return GXMGTokenErrorConsume;
         }
         if (!found || count < 1) {
-            NSString *orphan = [GXMGAppGroupParent stringByAppendingPathComponent:
-                                [NSString stringWithFormat:@".gx_orphan_%d_%d", getpid(), attempt]];
-            errno = 0;
-            int hidden = rename(containerPath.fileSystemRepresentation, orphan.fileSystemRepresentation);
-            GXMLog(@"race attempt%d verify-miss hideP r=%d errno=%d", attempt, hidden, errno);
-            NSString *recovered = GXMGContainerPathForGroup(group);
-            GXMLog(@"race attempt%d recover P=%@", attempt, recovered ?: @"-");
-            if (!recovered.length) break;
-            containerPath = recovered;
+            GXMLog(@"race attempt%d verify miss; retrying without moving container away", attempt);
         }
     }
     return GXMGTokenErrorRaceFailed;
 }
 
 static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSString *, id> *diagnostics) {
+    if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:nil]) {
+        GXMLog(@"legacy refused protected group=%@", group);
+        return GXMGTokenErrorProtectedGroup;
+    }
     NSString *containerPath = GXMGContainerPathForGroup(group);
     if (!containerPath.length) return GXMGTokenErrorLegacyFailed;
+    if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:containerPath]) {
+        GXMLog(@"legacy refused protected container=%@ group=%@", containerPath, group);
+        return GXMGTokenErrorProtectedGroup;
+    }
+    if (!GXMGRestoreSwapBackup(containerPath)) {
+        GXMLog(@"legacy aborted: pending swap backup recovery failed for %@", containerPath);
+        return GXMGTokenErrorLegacyFailed;
+    }
+    GXMGRecoverStaleCachesBackup(containerPath);
     GXMGEnsureRealCaches(containerPath);
     NSString *caches = [containerPath stringByAppendingPathComponent:@"Library/Caches"];
     __block int64_t acquired = GXMGTokenErrorLegacyFailed;
@@ -437,6 +671,76 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
            [canonical hasPrefix:[GXMGSystemGroupContainer stringByAppendingString:@"/"]];
 }
 
++ (BOOL)isProtectedAppGroup:(NSString *)group containerPath:(nullable NSString *)containerPath {
+    NSString *lowerGroup = group.lowercaseString ?: @"";
+    for (NSString *needle in @[@"livecontainer", @"sidestore", @"altstore"]) {
+        if ([lowerGroup containsString:needle]) return YES;
+    }
+    BOOL inLC = [GXEntitlementsReader isRunningInLiveContainer];
+    NSString *lcGroup = [GXEntitlementsReader liveContainerActiveAppGroup];
+    if (lcGroup.length && [group isEqualToString:lcGroup]) return YES;
+
+    NSString *canonical = GXMGCanonicalPath(containerPath);
+    NSString *lcPath = GXMGCanonicalPath([GXEntitlementsReader liveContainerAppGroupPath]);
+    if (lcPath.length && canonical.length &&
+        ([canonical isEqualToString:lcPath] ||
+         [canonical hasPrefix:[lcPath stringByAppendingString:@"/"]])) {
+        return YES;
+    }
+    if (!canonical.length) return NO;
+
+    NSString *home = GXMGCanonicalPath(NSHomeDirectory());
+    NSString *bundle = GXMGCanonicalPath(NSBundle.mainBundle.bundlePath);
+    NSString *prefix = [canonical stringByAppendingString:@"/"];
+    if ((home.length && ([home isEqualToString:canonical] || [home hasPrefix:prefix])) ||
+        (bundle.length && ([bundle isEqualToString:canonical] || [bundle hasPrefix:prefix]))) {
+        return YES;
+    }
+
+    NSFileManager *fm = NSFileManager.defaultManager;
+    for (NSString *marker in @[@"LiveContainer", @"Apps", @"Database"]) {
+        if ([fm fileExistsAtPath:[canonical stringByAppendingPathComponent:marker]]) return YES;
+    }
+
+    NSString *prefsDir = [canonical stringByAppendingPathComponent:@"Library/Preferences"];
+    NSString *groupPlist = [prefsDir stringByAppendingPathComponent:[group stringByAppendingString:@".plist"]];
+    if (GXMGPlistContainsHostCertKeys(groupPlist)) return YES;
+
+    NSArray<NSString *> *prefFiles = [fm contentsOfDirectoryAtPath:prefsDir error:nil];
+    for (NSString *name in prefFiles) {
+        if (![name hasSuffix:@".plist"]) continue;
+        if (GXMGPlistContainsHostCertKeys([prefsDir stringByAppendingPathComponent:name])) return YES;
+        if (inLC) return YES;
+    }
+
+    // Inside LiveContainer, only an empty container (optionally the empty
+    // Library/Caches directory created by LiveContainer's hook) is safe to use.
+    if (inLC) {
+        NSArray<NSString *> *rootEntries = [fm contentsOfDirectoryAtPath:canonical error:nil];
+        for (NSString *name in rootEntries) {
+            if ([name isEqualToString:@".com.apple.mobile_container_manager.metadata.plist"]) continue;
+            if ([name isEqualToString:@"Library"] || [name isEqualToString:@"GestaltX"]) continue;
+            return YES;
+        }
+        NSArray<NSString *> *libraryEntries = [fm contentsOfDirectoryAtPath:[canonical stringByAppendingPathComponent:@"Library"] error:nil];
+        for (NSString *name in libraryEntries) {
+            if ([name isEqualToString:@"Caches"]) continue;
+            return YES;
+        }
+    }
+    return NO;
+}
+
++ (BOOL)restoreContainerContentsFromDirectory:(NSString *)sourceDir toDirectory:(NSString *)destDir {
+    if (!sourceDir.length || !destDir.length) return NO;
+    if ([GXMGCanonicalPath(sourceDir) isEqualToString:GXMGCanonicalPath(destDir)]) return YES;
+    BOOL restored = GXMGMergeDirectoryContents(sourceDir, destDir);
+    if (restored) {
+        [NSFileManager.defaultManager removeItemAtPath:sourceDir error:nil];
+    }
+    return restored;
+}
+
 + (int64_t)acquireForPath:(NSString *)path {
     return [self acquireForPath:path route:GXAccessRouteSelected()];
 }
@@ -457,13 +761,33 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         }
         NSArray<NSString *> *groups = [GXEntitlementsReader usableAppGroups];
         diagnostics[@"groups"] = groups;
+        NSMutableArray<NSString *> *safeGroups = [NSMutableArray array];
+        NSMutableArray<NSString *> *protectedGroups = [NSMutableArray array];
+        for (NSString *group in groups) {
+            NSString *containerPath = GXMGExistingContainerPathForGroup(group) ?: @"";
+            if ([self isProtectedAppGroup:group containerPath:containerPath]) {
+                [protectedGroups addObject:group];
+                GXMLog(@"refusing protected App Group %@ (%@) to protect LiveContainer/app data", group, containerPath.length ? containerPath : @"-");
+            } else {
+                [safeGroups addObject:group];
+            }
+        }
+        if (protectedGroups.count) diagnostics[@"protectedGroups"] = protectedGroups;
+        if (safeGroups.count) diagnostics[@"safeGroups"] = safeGroups;
         NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
         BOOL needRace = (os.majorVersion > 27) || (os.majorVersion == 27 && os.minorVersion >= 3);
         NSString *osText = [NSString stringWithFormat:@"%ld.%ld.%ld", (long)os.majorVersion, (long)os.minorVersion, (long)os.patchVersion];
         diagnostics[@"os"] = osText;
-        if (!groups.count) {
+        if (!safeGroups.count) {
             gMGLogTag = selectedRoute == GXAccessRouteWorseQuery ? @"worse_query" :
                         (selectedRoute == GXAccessRouteHotd0g ? @"splork" : @"access");
+            if (protectedGroups.count || [GXEntitlementsReader isRunningInLiveContainer]) {
+                GXMLog(@"acquire path=%@ os=%@ route=%@: blocked to protect LiveContainer certificate/App Group data (groups=%@ protected=%@)",
+                       path, osText, GXAccessRouteName(selectedRoute),
+                       groups.count ? [groups componentsJoinedByString:@","] : @"-",
+                       protectedGroups.count ? [protectedGroups componentsJoinedByString:@","] : @"-");
+                return GXMGTokenErrorProtectedGroup;
+            }
             GXMLog(@"acquire path=%@ os=%@ route=%@: no usable signed App Group", path, osText, GXAccessRouteName(selectedRoute));
             return GXMGTokenErrorNoGroup;
         }
@@ -474,8 +798,9 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
             gMGLogTag = @"splork";
             diagnostics[@"mode"] = @"splork+legacy";
             GXMLog(@"acquire path=%@ os=%@ route=splork (parent grant + legacy App Group query) groups=%@",
-                   path, osText, [groups componentsJoinedByString:@","] ?: @"-");
+                   path, osText, [safeGroups componentsJoinedByString:@","] ?: @"-");
             int64_t parentHandle = GXMGGrantAppGroupParent(diagnostics);
+            if (parentHandle >= 0) GXMGRecoverPendingSwapBackups();
             BOOL parentWritable = GXMGTestParentWrite(diagnostics);
             diagnostics[@"canRace"] = @(parentWritable);
             if (parentHandle < 0 || !parentWritable) {
@@ -484,7 +809,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
             gMGLogTag = @"mgcache";
             GXMLog(@"legacy App Group query (selected route=splork)");
             int64_t handle = GXMGTokenErrorLegacyFailed;
-            for (NSString *group in groups) {
+            for (NSString *group in safeGroups) {
                 handle = GXMGLegacyTokenForGroup(group, diagnostics);
                 if (handle >= 0) break;
             }
@@ -492,7 +817,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
                 if (gMGAPI.release) gMGAPI.release(parentHandle);
                 parentHandle = -1;
             }
-            if (handle < 0) handle = GXMGTokenErrorLegacyFailed;
+            if (handle < 0 && handle != GXMGTokenErrorProtectedGroup) handle = GXMGTokenErrorLegacyFailed;
             diagnostics[@"handle"] = @(handle);
             if (handle >= 0) {
                 BOOL writable = access(GXMGSystemGroupCaches.fileSystemRepresentation, W_OK) == 0;
@@ -510,13 +835,13 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
             gMGLogTag = @"worse_query";
             diagnostics[@"mode"] = @"legacy";
             GXMLog(@"acquire path=%@ os=%@ selected=%@ method=worse_query mode=legacy groups=%@",
-                   path, osText, GXAccessRouteName(selectedRoute), [groups componentsJoinedByString:@","] ?: @"-");
+                   path, osText, GXAccessRouteName(selectedRoute), [safeGroups componentsJoinedByString:@","] ?: @"-");
             int64_t handle = GXMGTokenErrorLegacyFailed;
-            for (NSString *group in groups) {
+            for (NSString *group in safeGroups) {
                 handle = GXMGLegacyTokenForGroup(group, diagnostics);
                 if (handle >= 0) break;
             }
-            if (handle < 0) handle = GXMGTokenErrorLegacyFailed;
+            if (handle < 0 && handle != GXMGTokenErrorProtectedGroup) handle = GXMGTokenErrorLegacyFailed;
             diagnostics[@"handle"] = @(handle);
             if (handle >= 0) {
                 BOOL writable = access(GXMGSystemGroupCaches.fileSystemRepresentation, W_OK) == 0;
@@ -532,8 +857,9 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         gMGLogTag = @"splork";
         diagnostics[@"mode"] = @"race";
         GXMLog(@"acquire path=%@ os=%@ selected=%@ mode=race groups=%@",
-               path, osText, GXAccessRouteName(selectedRoute), [groups componentsJoinedByString:@","] ?: @"-");
+               path, osText, GXAccessRouteName(selectedRoute), [safeGroups componentsJoinedByString:@","] ?: @"-");
         int64_t parentHandle = GXMGGrantAppGroupParent(diagnostics);
+        if (parentHandle >= 0) GXMGRecoverPendingSwapBackups();
         BOOL canRace = GXMGTestParentWrite(diagnostics);
         diagnostics[@"canRace"] = @(canRace);
         if (!canRace) {
@@ -542,7 +868,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         int64_t handle = GXMGTokenErrorRaceFailed;
         if (canRace) {
             gMGLogTag = @"mgcache";
-            for (NSString *group in groups) {
+            for (NSString *group in safeGroups) {
                 handle = GXMGRaceTokenForGroup(group, diagnostics);
                 if (handle >= 0) break;
             }
@@ -561,7 +887,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         if (selectedRoute == GXAccessRouteAuto) {
             gMGLogTag = @"worse_query";
             GXMLog(@"splork race failed; trying worse_query legacy route");
-            for (NSString *group in groups) {
+            for (NSString *group in safeGroups) {
                 handle = GXMGLegacyTokenForGroup(group, diagnostics);
                 if (handle >= 0) break;
             }
@@ -572,7 +898,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
                 GXMLog(@"granted handle=%lld cachesWritable=%d", (long long)handle, writable);
                 return handle;
             }
-            handle = GXMGTokenErrorRaceFailed;
+            if (handle != GXMGTokenErrorProtectedGroup) handle = GXMGTokenErrorRaceFailed;
         }
         diagnostics[@"handle"] = @(handle);
         gMGLogTag = selectedRoute == GXAccessRouteHotd0g ? @"splork" : @"access";
@@ -596,6 +922,7 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
         case GXMGTokenErrorRaceFailed: return @"27.3 race did not obtain the MobileGestalt token";
         case GXMGTokenErrorLegacyFailed: return @"legacy symlink query returned no token";
         case GXMGTokenErrorConsume: return @"the MobileGestalt scope token was rejected";
+        case GXMGTokenErrorProtectedGroup: return @"blocked to protect LiveContainer's certificate and App Group data";
         default: return @"unknown MobileGestalt token failure";
     }
 }

@@ -456,18 +456,20 @@ static void GXDiscoverLaunchPaths(void) {
 static int64_t GXAcquireViaWorseQuery(NSString *path) {
     int64_t handle = -1;
     for (NSString *group in GXEntitlementsReader.usableAppGroups) {
+        NSURL *root = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
+        if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:root.path]) {
+            GXAccessLog(@"Skipping protected App Group %@ to protect LiveContainer/app data", group);
+            continue;
+        }
         // The final flag skips an unprivileged preflight stat; no target is created.
         handle = worse_query(path, group, false, true);
-        if (handle == -4) {
-            NSURL *root = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
-            if (root) {
-                // worse_query swaps Library/Caches for a symlink; a container without
-                // Library/Caches needs the directory first.
-                NSString *caches = [root.path stringByAppendingPathComponent:@"Library/Caches"];
-                [NSFileManager.defaultManager createDirectoryAtPath:caches
-                                        withIntermediateDirectories:YES attributes:nil error:nil];
-                handle = worse_query(path, group, false, true);
-            }
+        if (handle == -4 && root) {
+            // worse_query swaps Library/Caches for a symlink; a container without
+            // Library/Caches needs the directory first.
+            NSString *caches = [root.path stringByAppendingPathComponent:@"Library/Caches"];
+            [NSFileManager.defaultManager createDirectoryAtPath:caches
+                                    withIntermediateDirectories:YES attributes:nil error:nil];
+            handle = worse_query(path, group, false, true);
         }
         if (handle >= 0) return handle;
     }
