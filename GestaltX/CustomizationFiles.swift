@@ -54,7 +54,8 @@ enum CustomizationFiles {
         }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        guard let data = try handle.read(upToCount: maximumFile + 1), data.count == size else {
+        let data = try handle.read(upToCount: maximumFile + 1) ?? Data()
+        guard data.count == size else {
             throw CustomizationFailure("The files changed. Read again before applying.")
         }
         return data
@@ -249,7 +250,14 @@ struct CustomizationFileTransaction {
             }
         } catch {
             var recovered = true
-            for path in written.reversed() { do { try write(before[path]!, to: path) } catch { recovered = false } }
+            for path in written.reversed() {
+                do {
+                    let actual = try current(path)
+                    if actual == before[path] { continue }
+                    guard actual == changes[path] else { recovered = false; continue }
+                    try write(before[path]!, to: path)
+                } catch { recovered = false }
+            }
             if !recovered { throw CustomizationFailure("Some files could not be restored. The backup has been kept.") }
             throw error
         }

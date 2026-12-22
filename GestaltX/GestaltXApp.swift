@@ -8,6 +8,8 @@ import SwiftUI
 @main
 struct GestaltXApp: App {
     init() {
+        // Re-consume imported sandbox-extension tokens before any device access.
+        GXSandboxToken.consumeSavedTokens()
         // Register the continued-processing launch handler early. It is only
         // ever *submitted* later, from an explicit pairing/capture action.
         DeviceConsoleBackgroundTask.shared.registerIfNeeded()

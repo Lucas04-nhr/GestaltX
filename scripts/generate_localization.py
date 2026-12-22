@@ -628,6 +628,200 @@ Maybe Later	以后再说
 Don't Ask Again	不再提醒
 Cannot reach the device console. Open LocalDevVPN, wait for it to connect, then try again.	无法连接设备控制台。请打开 LocalDevVPN，等它连接成功后重试。
 If this stays here, open LocalDevVPN and wait for it to finish connecting.	如果一直停在这里，请打开 LocalDevVPN，等它连接完成。
+Original PosterBoard files were restored. Force-close PosterBoard afterward.	已恢复 PosterBoard 原始文件，请强制关闭 PosterBoard。
+If this keeps failing, tap Clear Collections and try again.	如果仍然失败，请轻点“清空合集”后重试。
+The system language could not be read. Change the language in Settings and back to refresh collections manually.	无法读取系统语言。请在设置中切换语言再切回，以手动刷新合集。
+Collections cleared. PosterBoard will refresh automatically. Apply your wallpaper again.	已清空合集，PosterBoard 将自动刷新。请重新应用壁纸。
+The language API could not be called. System language code: %@. In Settings, go to General → Language & Region, switch to another language, then switch back and wait a few minutes.	无法调用语言接口。系统语言代码：%@。请在“设置 → 通用 → 语言与地区”中切换语言，再切回并等待几分钟。
+You can add up to %d videos.	最多可添加 %d 个视频。
+The video could not be read.	无法读取视频。
+The video you imported is too long! Your video must be %d seconds or less.	视频过长，请选择不超过 %d 秒的视频。
+Generating video %d of %d…	正在生成第 %d/%d 个视频…
+Frame %d of ~%d	第 %d 帧，预计共 %d 帧
+Saving wallpaper pack…	正在保存壁纸包…
+Video Wallpaper %@	视频壁纸 %@
+Applying…	正在应用…
+Video wallpaper added. Open the wallpaper gallery to select it. If it does not appear, tap Clear Collections, then restart PosterBoard or respring.	已添加视频壁纸，请在壁纸图库中选择。如果没有显示，请轻点“清空合集”，再重启 PosterBoard 或注销桌面。
+Video wallpaper saved to Wallpaper Settings. Tap Apply on it when you're ready.	已保存到壁纸设置，可随时轻点“应用”。
+The pack was saved in Wallpaper Settings. Tap Apply on it after you Clear Collections, rather than creating it again.	壁纸包已保存到壁纸设置。请清空合集后轻点“应用”，无需重新创建。
+Videos	视频
+Turn up to %d short videos into a live wallpaper pack.	将最多 %d 个短视频制作成动态壁纸包。
+Clear Collections	清空合集
+Clear Collections is Pocket Poster's Reset Collections: it re-applies your current system language so PosterBoard rebuilds its wallpaper collections. Use it when Apply fails because a file already exists, or new wallpapers don't show up. Restore Original removes only wallpapers GestaltX added and restores the first PosterBoard defaults backup.	清空合集会像 Pocket Poster 一样重新应用当前系统语言，让 PosterBoard 重建壁纸合集。若文件已存在导致应用失败，或新壁纸未显示，可尝试此操作。“恢复原始状态”仅移除 GestaltX 添加的壁纸，并恢复首次备份的 PosterBoard 偏好设置。
+Clear Collections?	清空合集？
+GestaltX re-applies your current language (%@) so PosterBoard refreshes its collections. Existing wallpapers are kept; the screen may briefly refresh.	GestaltX 将重新应用当前语言（%@），让 PosterBoard 刷新合集。现有壁纸会保留，屏幕可能短暂刷新。
+Restore only wallpaper descriptors GestaltX added, and the first PosterBoard defaults backup. Force-close PosterBoard afterward.	仅移除 GestaltX 添加的壁纸描述文件，并恢复首次备份的 PosterBoard 偏好设置。之后请强制关闭 PosterBoard。
+The video wallpaper template is missing from this build.	此版本缺少视频壁纸模板。
+The video is too long to convert into a wallpaper.	视频过长，无法转换为壁纸。
+Pick short videos to turn into a live wallpaper. Each video becomes one wallpaper in a new pack, added to the wallpaper gallery without replacing your existing wallpapers.	选择短视频，每个视频将生成一张动态壁纸，打包加入图库，不会替换现有壁纸。
+%.1f s	%.1f 秒
+Loop Back and Forth	往返循环
+Choose Videos	选择视频
+Videos (%d/%d)	视频（%d/%d）
+Up to %d videos, %d seconds or less each. Swipe a video to remove it.	最多 %d 个视频，每个不超过 %d 秒。滑动可移除视频。
+Ignore 12-Second Limit	忽略 12 秒限制
+Allows videos up to %d seconds. Longer videos create much larger wallpapers and may fail to load in PosterBoard.	允许最长 %d 秒的视频。视频越长，壁纸文件越大，PosterBoard 可能无法加载。
+Create & Apply	创建并应用
+Save to Wallpaper List	保存到壁纸列表
+Videos are converted into frame-by-frame wallpapers (up to 30 fps). If a wallpaper does not appear, use Clear Collections in Wallpaper Settings.	视频将逐帧转换为壁纸（最高 30 帧/秒）。若壁纸未显示，请在壁纸设置中清空合集。
+Failed to Import Video	视频导入失败
+These wallpapers were applied on a different device. They were not removed.	这些壁纸是在另一台设备上应用的，未移除。
+There is nothing to restore.	没有可恢复的内容。
+This device's identity could not be verified. Read MobileGestalt on this device and try sharing again.	无法核验本机身份，请先读取本机 MobileGestalt 后重新分享。
+This plist belongs to another device and cannot be imported.	此 plist 的设备标识与本机不符，无法导入。
+This plist does not contain enough device identifiers to verify ownership.	此 plist 缺少足够的设备标识，无法确认属于本机。
+Remove CH/A Restriction	解除 CH/A 限制
+May enable Siri AI / Apple Intelligence and remove eSIM addition limits; restart required.	可尝试强开 Siri AI / Apple Intelligence、解除添加 eSIM 限制，需重启生效。
+Access Route	访问路由
+Active	当前
+Exploit Route	漏洞路由
+Auto picks the route that works on this OS and falls back when needed. Manual modes use only the selected exploit. Log entries are tagged with the exploit actually used.	自动模式会选择当前系统可用的路由，并在需要时回退。手动模式只使用所选漏洞。日志会按实际使用的漏洞打标签。
+This plist has been verified for this device. Import it?	已核验此 plist 属于本机，是否导入？
+This plist's device proof could not be verified on this device.	无法在本机验证此 plist 的设备凭证。
+The device proof is temporarily unavailable. Unlock this device and try again.	设备凭证暂时不可用。请解锁此设备后重试。
+Sandbox Token (blobswap)	沙盒 Token（blobswap）
+Activate & Copy Token	激活并复制 Token
+Activating…	正在激活…
+Activation Helper	激活助手
+Activation failed.	激活失败。
+Activation succeeded. Token copied to clipboard.	激活成功，Token 已复制到剪贴板。
+Activation token cleared.	激活 Token 已清除。
+Active Token Paths	当前 Token 路径
+Clear Activation Token	清除激活 Token
+Clear Imported Tokens	清除导入的 Token
+Clipboard is empty.	剪贴板为空。
+Copy Token	复制 Token
+Import Token into This Bundle ID	导入 Token 到此 Bundle ID
+Imported tokens cleared.	导入的 Token 已清除。
+Invalid or expired sandbox token.	无效或已失效的沙盒 Token。
+Paste Token from Clipboard	从剪贴板粘贴 Token
+Paste a sandbox token copied from blobswap (hotd0g helper) or another build so GestaltX can run with any Bundle ID without needing the exact profile App ID.	粘贴从 blobswap（hotd0g 助手）或其他构建复制的沙盒 Token，即可让 GestaltX 使用任意 Bundle ID 运行，无需匹配描述文件的精确 App ID。
+Token copied to clipboard, but some paths failed:	Token 已复制到剪贴板，但部分路径失败：
+Token copied to clipboard.	Token 已复制到剪贴板。
+Token imported and activated.	Token 已导入并激活。
+Activate and copy a sandbox-extension token generated by splork. Other Bundle IDs (another GestaltX build or other hotd0g tools) can paste it here to run without the exact profile App ID. Requires a signing profile with the com.apple.developer.siri entitlement.	激活并复制由 splork 生成的沙盒扩展 Token。其他 Bundle ID（另一份 GestaltX 或其他 hotd0g 工具）可粘贴到这里，无需匹配描述文件的精确 App ID 即可运行。需要包含 com.apple.developer.siri entitlement 的签名描述文件。
+Apply Dialer Theme	应用拨号盘主题
+Classic lockdown pairing imported — direct loopback (no VPN) is active.	已导入传统 lockdown 配对文件——直连回环（免 VPN）已生效。
+Classic pairing imported. Direct loopback (no VPN) is now active.	已导入传统配对文件，直连回环（免 VPN）现已生效。
+Clear Keys	清空按键
+Custom key size	自定义按键尺寸
+Dialer Themer	拨号盘主题
+Direct Loopback (No VPN)	直连回环（免 VPN）
+Enter width and height in points (50–2500).	请输入宽度和高度（点，50–2500）。
+Failed to import dialer theme.	导入拨号盘主题失败。
+Failed to reset dialer keys.	重置拨号盘按键失败。
+Get Current Keys	读取当前按键
+Height	高度
+Import Mac Pairing File	导入 Mac 配对文件
+Import a TelephonyUI theme zip, preview the 12 keys, then apply. Only the dial pad keys can be themed — not the green call button.	导入 TelephonyUI 主题 zip，预览 12 个按键后再应用。仅可美化拨号数字键，无法更改绿色通话按钮。
+Import the classic lockdown pairing record extracted on a Mac (/var/db/lockdown/<UDID>.plist). With it, GestaltX talks to lockdownd on this phone over the mapped-IPv6 loopback — no LocalDevVPN needed. Remove it to go back to RemotePairing + VPN.	导入从 Mac 提取的传统 lockdown 配对记录（/var/db/lockdown/<UDID>.plist）。导入后，GestaltX 可通过映射的 IPv6 回环直接与本机 lockdownd 通信，无需 LocalDevVPN。移除后将恢复为 RemotePairing + VPN。
+Imported dialer theme.	已导入拨号盘主题。
+Imported pairing removed. Back to RemotePairing + VPN.	已移除导入的配对文件，恢复为 RemotePairing + VPN。
+Key Size	按键尺寸
+Locating Phone container…	正在定位“电话”容器…
+Mask Keys	圆形遮罩
+Menu	菜单
+Not Now	以后再说
+Open Phone	打开“电话”
+Open Phone?	打开“电话”？
+Remove Imported Pairing	移除导入的配对
+Set	设置
+Some dialer keys could not be written. Try again.	部分拨号盘按键写入失败，请重试。
+The Phone app container could not be located. Try again after the device is unlocked.	无法定位“电话”应用容器，请在解锁设备后重试。
+The Phone app container could not be opened for writing.	无法以写入方式打开“电话”应用容器。
+The write failed. The original file was left unchanged.	写入失败，原文件未做改动。
+The zip was opened, but no dialer keys were found.	已打开 zip 压缩包，但未找到拨号盘按键图片。
+Width	宽度
+Loopback Diagnostic	免 VPN 回环验证
+
+Tap the buttons above to start.	点上面的按钮开始。
+① Read-only: connect /var/run/lockdown.sock → QueryType → GetValue → StartService(CoreDeviceProxy)	① 只读：connect /var/run/lockdown.sock → QueryType → GetValue → StartService(CoreDeviceProxy)
+② Pair: generate a classic PairingFile on-device (the trust-this-computer prompt appears; keep the device unlocked)	② 配对：设备本地生成经典 PairingFile（会弹「信任此电脑？」，需解锁）
+③ Tunnel: StartSession → CoreDeviceProxy → CDTunnel handshake	③ 隧道：StartSession → CoreDeviceProxy → CDTunnel 握手
+① Unix socket probe	① unix socket 探测
+② Pair on device	② 设备本地配对
+③ Open CoreDeviceProxy tunnel	③ 打开 CoreDeviceProxy 隧道
+Everything runs on this device: no TCP 62078, no LocalDevVPN, no computer needed. The pairing file is written to Documents/unix_pairing.plist in the app container.	全部在本机完成：不经过 TCP 62078、不需要 LocalDevVPN、不需要电脑。配对文件写在 App 容器的 Documents/unix_pairing.plist。
+Extended probe (TCP matrix / more paths / mach services)	扩展探测（TCP 矩阵 / 更多路径 / mach 服务）
+Run this after ① gets EPERM: turn on Personal Hotspot first, then compare 172.20.10.1 with each local address.	① 被 EPERM 之后跑这个：先开个人热点，再看 172.20.10.1 与各本机地址的差别。
+Export Log	导出日志
+This build does not include the GXDeviceConsole native library.	本构建没有编译 GXDeviceConsole 原生库。
+No pairing file yet: run ② Pair on device first.	还没有配对文件：先跑 ② 设备本地配对。
+Expected path: %@	期望路径：%@
+Extended Probe	扩展探测
+Only mach services (1 s)	只测 mach 服务（1 秒）
+Only 62078 variants (1 s)	只测 62078 变体（1 秒）
+Only hotspot 172.20.10.1 (1 s)	只测热点 172.20.10.1（1 秒）
+⑧ usbmuxd direct to 62078 (USB peer)	⑧ usbmuxd 直连 62078（USB peer）
+⑩ Hardlink alias · v4-mapped 62078 (2 s)	⑩ 硬链接别名 · v4-mapped 62078（2 秒）
+⑪ Relay 62078 through a local proxy (SOCKS5/HTTP)	⑪ 借本地代理转接 62078（SOCKS5/HTTP）
+⑫ UPnP port mapping + WAN loopback (12 s hard timeout)	⑫ UPnP 端口映射 + WAN 回环（12 秒硬超时）
+Router WAN IP (manual)	路由器 WAN IP（手动）
+Loopback	回环
+⑦ 62078 direct (sin_len=0 bypass)	⑦ 62078 直连（sin_len=0 绕过）
+⑥ NAT-PMP hole punch + WAN loopback (TCP, 10 s)	⑥ NAT-PMP 打洞 + WAN 回环（TCP，10 秒）
+⑤ worse_query escalation then lockdown.sock (1 s)	⑤ worse_query 扩权后连 lockdown.sock（1 秒）
+④ Kernel controls /dev/pf · NECP · utun (1 s)	④ 内核控制 /dev/pf · NECP · utun（1 秒）
+Testing…	正在测…
+Full matrix	完整矩阵
+Export Results	导出结果
+Turn on Personal Hotspot before tapping, or 172.20.10.1 cannot be tested. Everything only does connect(); no application data is sent.	先开个人热点再点，才能测到 172.20.10.1。全部只做 connect()，不发业务数据。
+(dlsym/bootstrap unavailable)	(dlsym/bootstrap 不可用)
+0-Control	0-控制组
+1.1.1.1:62078 control	1.1.1.1:62078 对照
+12-second budget used up; aborted (completed items are kept)	12 秒预算用完，已中止（已跑完的条目保留）
+4-62078 variants	4-62078变体
+49152 was not mapped; NAT loopback cannot be tested	49152 没映射成功，NAT 回环测不了
+5-Kernel controls	5-内核控制
+62078 connected, but classic pairing/session is still needed for StartService	62078 通了，但还需要经典配对/会话才能 StartService
+::ffff:%@:12345 control	::ffff:%@:12345 对照
+HTTP control %@:%@ → 1.1.1.1:80	HTTP 对照 %@:%@ → 1.1.1.1:80
+IGD discovery	IGD 发现
+IGD control URL	IGD 控制 URL
+SOCKS5 domain %@:62078	SOCKS5 域名 %@:62078
+SOCKS5 handshake %@:%@	SOCKS5 握手 %@:%@
+TCP connected; sending QueryType	TCP 已连上，发 QueryType
+TCP connected	TCP 连上
+TCP connected local=%@	TCP 连上 local=%@
+TCP connected, source %@	TCP 连上，源 %@
+TIMEOUT (packet went out; sandbox did not block)	TIMEOUT (包出去了，沙盒没拦)
+%d common ports are all closed (the proxy only opened TUN; no local SOCKS/HTTP)	%d 个常见端口都没开（代理只开了 TUN，没有本地 SOCKS/HTTP）
+bind/listen 127.0.0.1:0 failed	bind/listen 127.0.0.1:0 失败
+connected (a TUN/middlebox is accepting all connections)	connected（有 TUN/中间层在接所有连接）
+errno %d %@ (router does not support NAT loopback)	errno %d %@（路由器不支持 NAT 回环）
+errno %d %@ (router has NAT loopback disabled)	errno %d %@（路由器没开 NAT 回环）
+gw %@ external address	gw %@ 外部地址
+map TCP %@:%d → local %d	map TCP %@:%d → 本机 %d
+no response (router does not support NAT-PMP / blocked by firewall / not on this gateway)	no response (路由器不支持 NAT-PMP / 被防火墙拦 / 不在这个网关)
+stat /var or readdir /var/run failed, errno %d	stat /var 或 readdir /var/run 失败 errno %d
+unix connected	unix 已连上
+unix connected |	unix 连上 |
+→ RSD gate passed	→ RSD 门已过
+→ gate passed %d	→ 门已过 %d
+not a valid IPv4: %@	不是合法 IPv4：%@
+proxy connects to this address → lockdownd treats it as a wireless peer	代理连这个地址 → lockdownd 按 wireless peer 放行
+assumes 49152/62078 are already forwarded manually → this device	假定已手动转发 49152/62078 → 本机
+%d items total, %d OK	共 %d 项，OK %d 项
+External IP	外部 IP
+Control 1.1.1.1:80	对照 1.1.1.1:80
+Control 127.0.0.1:49152	对照 127.0.0.1:49152
+Open ports	开放端口
+Set wloc Gateway to %@, port 49152, and connect directly	把 wloc 的 Gateway 填 %@，端口 49152，直接连
+Set wloc Gateway to %@ and connect directly (RSD)	把 wloc 的 Gateway 填 %@，直接连（RSD）
+No WANIPConnection/WANPPPConnection found in the description	描述里没找到 WANIPConnection/WANPPPConnection
+Local proxy ports	本地代理端口
+Local IPv4	本机 IPv4
+Local %@ %@	本机 %@ %@
+No IGD response (no multicast entitlement, or the router has UPnP disabled)	没有 IGD 响应（没有 multicast entitlement，或路由器关了 UPnP）
+No port answered the SOCKS5 handshake	没有端口回 SOCKS5 握手
+No gateway reply: the router has NAT-PMP/UPnP disabled, or the gateway is not among these candidates	没有网关回包：路由器关了 NAT-PMP/UPnP，或网关不在这几个候选里
+No non-lo0 address	没有非 lo0 地址
+Target %@	目标 %@
+Gateway candidates	网关候选
+Gateway candidates %@	网关候选 %@
+Gateway description	网关描述
+Exceeded %d seconds; aborted and unlocked (completed items are kept)	超过 %d 秒，已中止并解锁（已跑完的条目保留）
+Relay target %@ %@:62078	转接目标 %@ %@:62078
 '''
 entries = {}
 for line in TRANSLATIONS.strip().splitlines():

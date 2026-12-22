@@ -14,6 +14,9 @@
 NSArray<NSString *> * _Nullable GXContainerPaths(uint64_t maximumInode, BOOL (^ _Nonnull shouldContinue)(uint64_t));
 #import "GXDeviceIdentity.h"
 #import "GXCustomizationAccess.h"
+#import "GXHotd0gAccess.h"
+#import "GXSandboxToken.h"
+#import "GXProbeShim.h"
 
 // Native device console (gx_device_console). Declarations only; the symbols are
 // linked when the app is built with the GXDEVICECONSOLE compilation condition and

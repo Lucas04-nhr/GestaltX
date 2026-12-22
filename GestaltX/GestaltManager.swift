@@ -39,6 +39,7 @@ final class GestaltManager: ObservableObject {
     @Published var subtype = 0
     @Published private(set) var wapiChoice: WAPIChoice = .keep
     @Published private(set) var cacheOptionChoice: CacheOptionChoice = .keep
+    @Published var accessRoute: Int = Int(GXCustomizationAccess.selectedAccessRoute())
     private let files: GestaltFileStore
     private var exploitLogObserver: NSObjectProtocol?
 
@@ -53,12 +54,16 @@ final class GestaltManager: ObservableObject {
             let target = (GestaltKeys.devicePath as NSString).deletingLastPathComponent
             return try DeviceFileAccess.acquire(target)
         }, release: { worse_query_release($0) }, eventSink: { text in
+            let tagged = text.hasPrefix("[") ? text : "[device] " + text
             NotificationCenter.default.post(name: Notification.Name("GestaltX.worse_query.log"), object: nil,
-                                            userInfo: ["message": text])
+                                            userInfo: ["message": tagged])
         })
         exploitLogObserver = NotificationCenter.default.addObserver(forName: Notification.Name("GestaltX.worse_query.log"), object: nil, queue: nil) { [weak self] notification in
             guard let text = notification.userInfo?["message"] as? String else { return }
-            DispatchQueue.main.async { [weak self] in self?.log("[worse_query] " + text) }
+            DispatchQueue.main.async { [weak self] in
+                // Producers already tag their own exploit/route; never add a fake prefix.
+                self?.log(text)
+            }
         }
         if LegacyDeviceProof.removeKeys() { log("[keychain] Removed the device-proof key used by earlier versions") }
     }
@@ -250,6 +255,17 @@ final class GestaltManager: ObservableObject {
         } catch { failed(error); await reloadBackups() }
     }
     func clearLog() { logs = [] }
+
+    var accessRouteName: String {
+        GXCustomizationAccess.accessRouteName(forValue: accessRoute)
+    }
+
+    func selectAccessRoute(_ route: Int) {
+        let normalized = (route == 1 || route == 2) ? route : 0
+        GXCustomizationAccess.setSelectedAccessRoute(normalized)
+        accessRoute = Int(GXCustomizationAccess.selectedAccessRoute())
+        log("[access] Exploit route: \(accessRouteName)")
+    }
 
     // MARK: - Exploit-process logging
 

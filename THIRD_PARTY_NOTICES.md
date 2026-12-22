@@ -38,6 +38,11 @@ GestaltX application code is licensed under GNU GPL version 3. The worse_query c
    Workflow reference: https://github.com/Kianuni/Erosion-CN/blob/main/Erosion/Tweaks/CacheCleaner/CacheCleanerView.swift (GNU GPL v3; Erosion / lunginspector and Kianuni).
    GestaltX implements its own SwiftUI screen and directory-relative cleanup core. Unlike the reference, all three cache roots contribute to estimates, cleanup requires confirmation, links and special files are skipped, failures remain visible and deleted-file bytes are not presented as guaranteed disk-space savings.
 
+5. Pocket Poster — Clear Collections and video wallpapers
+   Source: https://github.com/leminlimez/Pocket-Poster (fb07aa4), leminlimez and contributors.
+   GNU GPL v3; full text: GestaltX/Licenses/Pocket-Poster-GPL-3.0.txt.
+   Adapted the collection refresh, video frame generation, looping preview and Resources/VideoCAML template for the GestaltX wallpaper library.
+
 GestaltX is not affiliated with Apple or any credited project. Upstream sandbox-escape OS support is not a guarantee that the MobileGestalt system cache is writable, or that capability flags produce working hardware features. A verified file write does not prove a feature works or that a respring succeeded.
 
 GitHub mark: Primer Octicons (GitHub), MIT license.

@@ -27,6 +27,22 @@ struct AboutView: View {
                 LabeledContent(L("Supported OS"), value: VersionSupport.range)
                 NavigationLink { CompatibilityView() } label: { Label(L("Compatibility"), systemImage: "iphone.badge.checkmark") }
             }
+            Section {
+                Picker(L("Access Route"), selection: Binding(
+                    get: { model.accessRoute },
+                    set: { model.selectAccessRoute($0) }
+                )) {
+                    Text("Auto").tag(0)
+                    Text("splork").tag(1)
+                    Text("worse_query").tag(2)
+                }
+                .pickerStyle(.segmented)
+                LabeledContent(L("Active"), value: model.accessRouteName)
+            } header: {
+                Text(L("Exploit Route"))
+            } footer: {
+                Text(L("Auto picks the route that works on this OS and falls back when needed. Manual modes use only the selected exploit. Log entries are tagged with the exploit actually used."))
+            }
             Section(L("Special Thanks")) {
                 Link(destination: GestaltBrand.upstreamProject) {
                     HStack(spacing: 12) {
@@ -34,6 +50,17 @@ struct AboutView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("GestaltX").font(.headline).foregroundStyle(.primary)
                             Text(GestaltBrand.upstreamDeveloper + " · " + L("Original author")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
+                    }.padding(.vertical, 6)
+                }
+                Link(destination: URL(string: "https://github.com/huami1314/splork")!) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "shippingbox").font(.title3).foregroundStyle(.blue)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Splork").font(.headline).foregroundStyle(.primary)
+                            Text("hotd0g fork · huami1314 & lostfnm").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
@@ -52,6 +79,8 @@ struct AboutView: View {
                 }
             }
             Section {
+                NavigationLink { SandboxTokenView() } label: { Label(L("Sandbox Token (blobswap)"), systemImage: "key.horizontal") }
+                NavigationLink { UnixLoopbackDiagView() } label: { Label(L("Loopback Diagnostic"), systemImage: "network") }
                 NavigationLink { CreditsView() } label: { Label(L("Credits & Licenses"), systemImage: "text.book.closed") }
             } footer: {
                 aboutFooter.padding(.top, 8)
@@ -105,6 +134,9 @@ struct CreditsView: View {
                 NavigationLink { LicenseTextView(name: "GestaltX-GPL-3.0", title: "GNU GPL v3") } label: { Text("GNU GPL v3") }
             }
             Section(L("Credits")) {
+                credit("hotd0g", author: "lostfnm · Simon Münch", url: "https://github.com/lostfnm/hotd0g")
+                credit("Splork", author: "huami1314 · lostfnm", url: "https://github.com/huami1314/splork")
+                credit("blobswap", author: "YangJiiii · rooootdev", url: "https://github.com/YangJiiii/blobswap")
                 credit("NeoSpring", author: "rooootdev · neonmodder123 · skadz108", url: "https://github.com/rooootdev/neospring")
                 credit("Ketamine", author: "Nouvborne", url: "https://github.com/Nouvborne/Ketamine")
                 credit("MGKeys", author: "PoomSmart", url: "https://github.com/PoomSmart/MGKeys")
@@ -116,6 +148,7 @@ struct CreditsView: View {
                 licensedCredit("ZIPFoundation", author: "Thomas Zoechling", license: "MIT", file: "ZIPFoundation-MIT", url: "https://github.com/weichsel/ZIPFoundation")
                 licensedCredit("AirCard-iOS", author: "Johnny Franks", license: "MIT", file: "AirCard-MIT", url: "https://github.com/Mak5er/AirCard-iOS")
                 licensedCredit("idevice", author: "Jackson Coxson", license: "MIT", file: "idevice-MIT", url: "https://github.com/jkcoxson/idevice")
+                licensedCredit("Pocket Poster", author: "leminlimez", license: "GPL v3", file: "Pocket-Poster-GPL-3.0", url: "https://github.com/leminlimez/Pocket-Poster")
             }
         }
         .navigationTitle(L("Credits & Licenses"))
@@ -146,7 +179,8 @@ struct CompatibilityView: View {
         List {
             Section(L("worse_query")) {
                 Text(VersionSupport.range).font(.headline)
-                LabeledContent("iOS 26.x", value: L("Unsupported"))
+                LabeledContent("iOS 26.x", value: L("Supported"))
+                LabeledContent("iOS 27.0 – 27.4 Beta", value: L("Supported"))
                 Text(L("Available paths and MobileGestalt presets vary by device and OS build."))
                     .font(.subheadline).foregroundStyle(.secondary)
                 Link(L("Read Upstream Compatibility"), destination: URL(string: "https://github.com/forcequitOS/worse_query")!)
