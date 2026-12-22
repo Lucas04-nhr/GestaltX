@@ -41,7 +41,7 @@ iPhone と iPad 向けの MobileGestalt エディターです。開発者は [hu
 
 署名には、使用可能な App Group を少なくとも 1 つ含む証明書とプロビジョニングプロファイルが必要です。アプリとそれに埋め込まれた共有拡張機能は、少なくとも 1 つの **共通の App Group** で署名し、再署名の際も拡張機能を残してください。どちらのプロセスも、実際に署名された App Group を実行時に検出します。配布されている IPA には、これらのエンタイトルメントを埋め込んだ ad-hoc 署名が施されているため、SideStore や AltStore が再署名時にそれらを検出できます。開発者証明書では署名されていません。
 
-> **LiveContainer 内で GestaltX を使用しないでください。** 証明書と App Group データの消失を防ぐため、GestaltX は保護された LiveContainer / App Group コンテナを拒否します。LiveContainer 内では、LiveContainer に未使用の App Group を追加して署名しない限り、デバイス上の MobileGestalt アクセスはブロックされます。旧バージョンやホストの App Group を使うとデータが失われる可能性があります。すべての機能を使うには単体でインストールしてください。
+> **LiveContainer：** **iOS 27.3 以降**では、LiveContainer に未使用の App Group を追加して署名しない限り、LiveContainer 内で GestaltX を使用しないでください。GestaltX はホストの証明書と App Group データを守るため MG アクセスをブロックします。iOS 27.2 以前では、LiveContainer のアクティブな App Group をレガシーの `Library/Caches` 専用ルートに使用でき、コンテナのルートや証明書には触れません。すべての機能には単体インストールを推奨します。
 
 ## ダウンロード
 

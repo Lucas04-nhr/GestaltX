@@ -11,7 +11,7 @@ enum DeviceFileAccess {
         let handle = GXCustomizationAccess.acquirePath(target)
         if handle >= 0 { return handle }
         if handle == GXMGTokenError.protectedGroup.rawValue {
-            throw failure("Blocked to protect LiveContainer's certificate and App Group data. Sign LiveContainer with an extra unused App Group, or install GestaltX standalone.")
+            throw failure("Blocked on iOS 27.3 and later to protect LiveContainer's certificate and App Group data. Sign LiveContainer with an extra unused App Group, or install GestaltX standalone.")
         }
         throw failure("Device file access was denied. Check the OS version and App Group signing.")
         #endif

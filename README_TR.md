@@ -49,7 +49,7 @@ Kurtarma şu anda iPhone 11'den iPhone 15/15 Plus'a kadar (ikinci ve üçüncü 
 
 İmzalama, en az bir kullanılabilir App Group içeren bir sertifika ve provisioning profili gerektirir. Uygulamayı ve gömülü paylaşılan uzantısını en az bir **ortak App Group** ile imzalayın ve yeniden imzalarken uzantıyı koruyun. Her iki işlem de çalışma zamanında fiilen imzalanan App Group'larını saptar. Dağıtılan IPA'lar, SideStore ve AltStore'un yeniden imzalarken bunları algılayabilmesi için bu yetenekleri gömülü olarak taşıyan geçici (ad-hoc) imzalarla imzalanır; geliştirici sertifikasıyla imzalanmazlar.
 
-> **GestaltX'i LiveContainer içinde kullanmayın.** GestaltX, sertifika ve App Group verisi kaybını önlemek için korumalı LiveContainer / App Group kapsayıcılarını reddeder. LiveContainer içinde, LiveContainer ek olarak kullanılmayan bir App Group ile imzalanmadıkça cihazdaki MobileGestalt erişimi engellenir; eski sürümler veya ana App Group'u kullanmak veri kaybına yol açabilir. Tüm işlevler için GestaltX'i tek başına yükleyin.
+> **LiveContainer:** **iOS 27.3 ve sonrasında**, LiveContainer ek olarak kullanılmayan bir App Group ile imzalanmadıkça GestaltX'i LiveContainer içinde kullanmayın; GestaltX, ana makinenin sertifikasını ve App Group verisini korumak için MG erişimini engeller. iOS 27.2 ve öncesinde GestaltX, LiveContainer'ın etkin App Group'unu yalnızca `Library/Caches` için kullanılan eski rotada kullanabilir; bu, kapsayıcı köküne veya sertifikaya dokunmaz. Tüm işlevler için yine de tek başına kurulum önerilir.
 
 ## İndirme
 
