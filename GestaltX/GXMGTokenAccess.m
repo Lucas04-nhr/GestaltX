@@ -611,6 +611,25 @@ static int64_t GXMGRaceTokenForGroup(NSString *group, NSMutableDictionary<NSStri
         }
         if (!found || count < 1) {
             GXMLog(@"race attempt%d verify miss; retrying without moving container away", attempt);
+            NSString *refreshed = GXMGContainerPathForGroup(group);
+            if (!refreshed.length) {
+                GXMLog(@"race attempt%d verify miss; could not resolve current container", attempt);
+                return GXMGTokenErrorRaceFailed;
+            }
+            if (![refreshed isEqualToString:containerPath]) {
+                if ([GXMGTokenAccess isProtectedAppGroup:group containerPath:refreshed]) {
+                    GXMLog(@"race attempt%d container drifted to protected path %@; stopping", attempt, refreshed);
+                    return GXMGTokenErrorProtectedGroup;
+                }
+                GXMLog(@"race attempt%d containerPath switched %@ -> %@", attempt, containerPath, refreshed);
+                containerPath = refreshed;
+                backup = GXMGSwapBackupPath(containerPath);
+                if (!GXMGRestoreSwapBackup(containerPath)) {
+                    GXMLog(@"race attempt%d new container pending backup recovery failed", attempt);
+                    return GXMGTokenErrorRaceFailed;
+                }
+                GXMGRecoverStaleCachesBackup(containerPath);
+            }
         }
     }
     return GXMGTokenErrorRaceFailed;
@@ -963,19 +982,8 @@ static int64_t GXMGLegacyTokenForGroup(NSString *group, NSMutableDictionary<NSSt
             return handle;
         }
         if (selectedRoute == GXAccessRouteAuto) {
-            gMGLogTag = @"worse_query";
-            GXMLog(@"splork race failed; trying worse_query legacy route");
-            for (NSString *group in safeGroups) {
-                handle = GXMGLegacyTokenForGroup(group, diagnostics);
-                if (handle >= 0) break;
-            }
-            if (handle >= 0) {
-                diagnostics[@"handle"] = @(handle);
-                BOOL writable = access(GXMGSystemGroupCaches.fileSystemRepresentation, W_OK) == 0;
-                diagnostics[@"cachesWritable"] = @(writable);
-                GXMLog(@"granted handle=%lld cachesWritable=%d", (long long)handle, writable);
-                return handle;
-            }
+            // Legacy Caches-only symlinks do not work on iOS 27.3+; do not
+            // touch the App Group Library after a failed race.
             if (handle != GXMGTokenErrorProtectedGroup) handle = GXMGTokenErrorRaceFailed;
         }
         diagnostics[@"handle"] = @(handle);
