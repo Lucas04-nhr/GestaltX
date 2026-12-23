@@ -11,7 +11,6 @@
 
 #import "GXMobileGestaltImage.h"
 
-NSArray<NSString *> * _Nullable GXContainerPaths(uint64_t maximumInode, BOOL (^ _Nonnull shouldContinue)(uint64_t));
 #import "GXDeviceIdentity.h"
 #import "GXCustomizationAccess.h"
 #import "GXHotd0gAccess.h"

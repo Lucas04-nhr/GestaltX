@@ -30,15 +30,7 @@ GestaltX application code is licensed under GNU GPL version 3. The worse_query c
    frs0n/GestaltEdit: https://github.com/frs0n/GestaltEdit
    These projects informed key names and workflow design. GestaltX implements its own preset catalog, plist model, backups, transactions and interface; their application code, assets and noncommercial-licensed components are not included. Each upstream retains its own license and copyright.
 
-4. pathleak / Erosion-CN container-cache workflow
-   pathleak author: Taj C (forcequit). Copyright (C) 2026 Taj C (forcequit).
-   Source: https://github.com/Kianuni/Erosion-CN/blob/main/Erosion/Exploits/pathleak.m
-   License: GPL-3.0-or-later, as stated in the retained source-file notice.
-   Included/adapted: GXContainerPaths.m. GestaltX changes dated 2026-11-10 restrict enumeration to application data containers, validate UUID path components, deduplicate results and add a bounded, cancellable scan.
-   Workflow reference: https://github.com/Kianuni/Erosion-CN/blob/main/Erosion/Tweaks/CacheCleaner/CacheCleanerView.swift (GNU GPL v3; Erosion / lunginspector and Kianuni).
-   GestaltX implements its own SwiftUI screen and directory-relative cleanup core. Unlike the reference, all three cache roots contribute to estimates, cleanup requires confirmation, links and special files are skipped, failures remain visible and deleted-file bytes are not presented as guaranteed disk-space savings.
-
-5. Pocket Poster — Clear Collections and video wallpapers
+4. Pocket Poster — Clear Collections and video wallpapers
    Source: https://github.com/leminlimez/Pocket-Poster (fb07aa4), leminlimez and contributors.
    GNU GPL v3; full text: GestaltX/Licenses/Pocket-Poster-GPL-3.0.txt.
    Adapted the collection refresh, video frame generation, looping preview and Resources/VideoCAML template for the GestaltX wallpaper library.

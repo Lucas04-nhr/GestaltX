@@ -4,6 +4,10 @@ English | [简体中文](CHANGELOG_ZH-CN.md)
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the **Container cache cleaner** from Tools.
+
 ## [2.0.1] - 2026-12-23
 
 Build `12232204`.

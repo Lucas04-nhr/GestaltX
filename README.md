@@ -19,7 +19,6 @@ A MobileGestalt editor for iPhone and iPad. Developed by [huamidev](https://gith
 > - **Reorganized backup, restore, import and export.** The Backups tab now handles all of these. See [Backups, import and export](#backups-import-and-export).
 > - **Check Unofficial Settings.** A check in Tools lists values that are not official for this device and can stage fixes for them. See [Check unofficial settings](#check-unofficial-settings).
 > - **Device-aware presets.** Presets for features this device already has are hidden, Model Number offers this device's US model, and the check covers Collision SOS, the boot chime and PWM. Adapted from [Erosion-CN](https://github.com/Kianuni/Erosion-CN). See [Device-aware presets](#device-aware-presets).
-> - **Container cache cleaner.** Scan application caches by size and confirm single-container or batch cleanup from Tools. Inspired by [Erosion-CN](https://github.com/Kianuni/Erosion-CN), using the existing signed App Group access. See [Container cache cleaner](#container-cache-cleaner).
 > - **CI.** The IPA is ad-hoc signed with the entitlements of the app and its share extension, so AltStore and SideStore can register the App Group when they re-sign it.
 >
 > Report issues with these changes in this repository, and all other issues in the [upstream repository](https://github.com/huamidev/GestaltX/issues).
@@ -38,7 +37,6 @@ A MobileGestalt editor for iPhone and iPad. Developed by [huamidev](https://gith
 | Backups         | Automatic initial backup and a backup before every write, manual device backup, original-value records; import from Files or the share sheet; restore to this device, open as a local document, rename, export, and delete; export and import all backups in one file       |
 | Logs & respring | Actual exploit-stage logs and manual NeoSpring respring                                                                                                                                                                                                                     |
 | Customization   | System Settings lock screen text, wallpaper packs (`.tendies` and `.zip`), App Launch Images, App Audio Library for custom notification sounds, device pairing for sound capture                                                                                            |
-| Extended tools  | Container cache scanning, size ranking, Bundle ID search, selection and confirmed cleanup                                                                                                                                                                                   |
 
 Usually, changing the region code is enough to try enabling AI; there is no need to change Sales Region. Selecting United States for Region Code sets `RegionCode` to `LL` and keeps the sales-region suffix. You can also choose China (Mainland), Hong Kong, Taiwan, Japan or the United Kingdom. Sales Region and Region Code can be applied together: the sales suffix follows Sales Region, while the code follows Region Code.
 
@@ -121,22 +119,6 @@ The presets in Tools use the same reference table as the check, and the real mod
 - **US model for this device.** Under Intelligence, Model Number also lists the US (LL/A) model number of this hardware, for example A2848 for an iPhone 15 Pro. It is looked up from the original model number, then from the hardware model. It is not listed when the device already uses the US model or when a listed value already covers it.
 
 The feature lists for Collision SOS, the boot chime and PWM, and the US model numbers, are adapted from [Erosion-CN](https://github.com/Kianuni/Erosion-CN). The table also lists the iPhone 18 lineup with every feature, and iPad Air (M4) and iPad Pro (M5) with Apple Intelligence and Charge Limit. iPhone 17e is not in the table yet, so it is not checked.
-
-## Container cache cleaner
-
-Open **Tools > Extended Tools > Container Cache Cleaner**, then tap **Scan Caches**. No MobileGestalt document needs to be open. The tool lists application data containers by Bundle ID and descending cache size; system containers are hidden by default except Safari. You can select the visible results, clean one container, or confirm a batch cleanup. Selection is never automatic.
-
-Only the contents of `Library/Caches`, `tmp`, and `Library/WebKit/WebsiteData/CacheStorage` are targeted. Their root directories and permissions are retained. `Documents`, `Library/Preferences`, GestaltX's own container and selected critical system containers are excluded. The cleaner rechecks each container identifier, uses directory-relative access without following symlinks, and skips hardlinks, sockets, FIFOs and other special files. Failed operations are reported and remaining or failed entries stay in the list.
-
-Close the selected apps and back up important data first. Cache removal is irreversible: offline content may be lost, and an app may need to download data or sign in again. Restricting cleanup paths cannot guarantee the behavior of every application. This is not a full system-storage cleaner, and it does not provide a file browser or modify MobileGestalt.
-
-When normal directory listing is unavailable, the tool uses a cancellable, bounded adaptation of Taj C's `pathleak` from Erosion-CN. The default limit is 15 million inodes, adjustable from 1 to 30 million; containers above the limit can be missed. Access also depends on OS support and usable signed App Groups. The Simulator does not perform device scans. Displayed sizes and deletion history are logical file bytes, not guaranteed physical disk-space savings (open files, APFS clones and snapshots can retain storage).
-
-Standalone safety regression test on macOS:
-
-```sh
-xcrun swiftc -parse-as-library GestaltX/ContainerCache.swift GestaltX/Localization.swift tests/ContainerCacheTests.swift -o /tmp/GestaltXContainerCacheTests && /tmp/GestaltXContainerCacheTests
-```
 
 ## Language support
 

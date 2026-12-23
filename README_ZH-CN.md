@@ -19,7 +19,6 @@
 > - **重新整理了备份、恢复、导入与导出。** 这些操作现在统一在“备份”页完成，详见[备份、导入与导出](#备份导入与导出)。
 > - **检查非官方设定。** 在“工具”页列出不属于本机官方设定的值，并可暂存修正，详见[检查非官方设定](#检查非官方设定)。
 > - **按机型适配预设。** 本机已原生支持的功能预设会自动隐藏，“型号号码”可选本机对应的美版型号，检查也会覆盖车祸检测 SOS、开关机提示音和 PWM。改编自 [Erosion-CN](https://github.com/Kianuni/Erosion-CN)，详见[按机型适配预设](#按机型适配预设)。
-> - **容器缓存清理。** 在“工具”页按体积扫描应用缓存，确认后可单项或批量清理。参考 [Erosion-CN](https://github.com/Kianuni/Erosion-CN)，复用现有签名 App Group 访问接口，详见[容器缓存清理](#容器缓存清理)。
 > - **CI。** 使用 App 及其 Share Extension 的 entitlements 对 IPA 进行 ad-hoc 签名，以便 AltStore 和 SideStore 在重签时能够注册 App Group。
 >
 > 与上述改动相关的问题请在本仓库反馈，其他问题请反馈至[上游仓库](https://github.com/huamidev/GestaltX/issues)。
@@ -38,7 +37,6 @@
 | 备份       | 首次读取自动备份、每次写入前备份、手动备份本机文件、原值记录；从“文件”或分享面板导入；恢复到本机、作为本地文稿打开、重命名、导出和删除；用一个文件导出和导入全部备份 |
 | 日志与注销 | 实际漏洞利用过程日志、手动 NeoSpring 注销                                                                                                                            |
 | 自定义     | 系统设置锁屏文字、壁纸包（`.tendies` 与 `.zip`）、应用启动图、用于自定义通知声音的应用音频库、用于捕获声音的设备配对                                                 |
-| 扩展工具   | 容器缓存扫描、体积排行、Bundle ID 搜索、选择与确认清理                                                                                                               |
 
 通常只需修改地区代码即可尝试启用 AI，无需更改销售地区。“地区代码”选择“美国”时仅将 `RegionCode` 设为 `LL`，保留销售地区后缀，也可选择中国大陆、香港、台湾、日本或英国。销售地区与地区代码可以一起应用：后缀按销售地区设置，代码按地区代码设置。
 
@@ -113,22 +111,6 @@ GestaltX 不会核验导入文件的来源。**请务必确认来源，不要恢
 - **本机美版型号。** “智能”页的“型号号码”会额外列出本机硬件对应的美版（LL/A）型号，例如 iPhone 15 Pro 对应 A2848。先按原始型号查找，找不到时再按硬件机型查找。如果本机已经是美版型号，或已列出的选项已包含该型号，则不显示此项。
 
 车祸检测 SOS、开关机提示音和 PWM 的机型名单，以及美版型号对照表，改编自 [Erosion-CN](https://github.com/Kianuni/Erosion-CN)。参考表还收录了 iPhone 18 全系列（支持全部功能），以及 iPad Air (M4) 和 iPad Pro (M5)（支持 Apple 智能和充电上限）。iPhone 17e 尚未加入参考表，因此不会被检查。
-
-## 容器缓存清理
-
-进入“**工具 > 扩展工具 > 容器缓存清理**”，点击“**扫描缓存**”。无需先打开 MobileGestalt 文稿。列表按 Bundle ID 展示应用数据容器，并按缓存体积降序排列；默认隐藏系统组件，Safari 除外。可选择当前可见结果，执行单容器或确认后的批量清理，不会自动勾选应用。
-
-仅处理 `Library/Caches`、`tmp` 和 `Library/WebKit/WebsiteData/CacheStorage` 中的内容，保留这些根目录及其权限。不处理 `Documents`、`Library/Preferences`、GestaltX 自身容器和部分关键系统容器。删除前重新检查容器标识符，以目录句柄相对访问且不跟随符号链接，跳过硬链接、套接字、命名管道及其他特殊文件。失败会被报告，残留项和失败项会保留在列表中。
-
-请先关闭所选应用并备份重要数据。清理无法撤销，离线内容可能丢失，应用可能需要重新下载数据或登录。限定目录无法保证每个应用的行为。该工具不是完整的系统存储清理器，不提供文件浏览器，也不会修改 MobileGestalt。
-
-普通目录枚举不可用时，使用 Erosion-CN 中 Taj C 的 `pathleak` 的可取消、有上限改编版本。默认扫描 1500 万个 inode，可调整为 100 万至 3000 万；可能遗漏超出范围的容器。访问权限仍取决于系统支持及可用的签名 App Group，模拟器不会执行设备扫描。体积和累计删除量为文件逻辑字节数，不保证等量释放磁盘空间，打开的文件、APFS 克隆及快照可能继续占用存储。
-
-macOS 独立安全回归测试：
-
-```sh
-xcrun swiftc -parse-as-library GestaltX/ContainerCache.swift GestaltX/Localization.swift tests/ContainerCacheTests.swift -o /tmp/GestaltXContainerCacheTests && /tmp/GestaltXContainerCacheTests
-```
 
 ## 语言支持
 
