@@ -4,6 +4,38 @@ English | [简体中文](CHANGELOG_ZH-CN.md)
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-23
+
+Build `12232204`.
+
+### Fixed
+
+- Fixed certificate and App Group data loss when GestaltX runs inside
+  LiveContainer. On iOS 27.3 and later protected containers are refused (sign
+  LiveContainer with an extra unused App Group or install GestaltX standalone);
+  iOS 27.2 and earlier may use the legacy `Library/Caches`-only route.
+- Made MobileGestalt cache container-root swaps crash-recoverable and removed the
+  destructive verify-miss container orphaning path.
+- Fixed MobileGestalt token acquisition failing on iOS 27.3.1 after the App Group
+  container path switches to another UUID.
+- Improved LiveContainer handling: an additional empty App Group is usable on
+  iOS 27.3 and later while active and protected containers stay blocked.
+- Removed the ineffective legacy fallback after iOS 27.3+ race failures.
+
+## [2.0.0] - 2026-12-22
+
+Build `11181333`.
+
+### Added
+
+- Merged upstream [huamidev/GestaltX](https://github.com/huamidev/GestaltX) up to
+  1.2.1: the hotd0g/splork MobileGestalt token route (an ordinary signed App
+  Group, no private entitlements), Sandbox Token (blobswap) import, iOS 26.0–27.4
+  support, Dialer Themer, wallpaper videos and Clear Collections.
+- VPN-free loopback diagnostics, pairing and extended probe tools.
+- Wired unix_diag and syslog framing into the Rust device console.
+- Localized all new UI strings.
+
 ## [1.3.0] - 2026-11-18
 
 Build `11181333`.

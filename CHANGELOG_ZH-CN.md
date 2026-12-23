@@ -4,6 +4,38 @@
 
 ## [未发布]
 
+## [2.0.1] - 2026-12-23
+
+构建号 `12232204`。
+
+### 修复
+
+- 修复 GestaltX 在 LiveContainer 内运行时可能导致证书与 App Group 数据丢失的问题。
+  iOS 27.3 及以上会拒绝访问受保护的容器（请给 LiveContainer 额外签入一个未使用的
+  App Group，或独立安装 GestaltX）；iOS 27.2 及以下可使用 legacy 路线，仅临时替换
+  `Library/Caches`。
+- MobileGestalt 缓存容器根目录交换支持崩溃恢复，并移除了 verify miss 时会丢弃原
+  容器的破坏性逻辑。
+- 修复 iOS 27.3.1 上 App Group 容器路径切换到其他 UUID 后 MobileGestalt token 获取
+  失败的问题。
+- 改进 LiveContainer 处理：iOS 27.3 及以上可安全使用额外的空 App Group，活动容器与
+  受保护容器仍会被拦截。
+- 移除 iOS 27.3+ 竞态失败后无效的 legacy 兜底流程。
+
+## [2.0.0] - 2026-12-22
+
+构建号 `11181333`。
+
+### 新增
+
+- 合并上游 [huamidev/GestaltX](https://github.com/huamidev/GestaltX) 至 1.2.1：
+  hotd0g/splork MobileGestalt token 路由（仅需普通签名的 App Group，无需私有
+  entitlements）、沙盒 Token（blobswap）导入、iOS 26.0–27.4 支持、拨号盘主题、
+  壁纸视频与清空合集。
+- 免 VPN 回环诊断、配对与扩展探测工具。
+- 将 unix_diag 与 syslog 分帧接入 Rust 设备控制台。
+- 本地化所有新增界面文案。
+
 ## [1.3.0] - 2026-11-18
 
 构建号 `11181333`。
